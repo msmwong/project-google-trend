@@ -1,0 +1,130 @@
+name: On-Demand Google Trends Custom Query & Pages Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      keywords:
+        description: 'Comma-separated Google Trends keywords (1-5 terms, e.g. "Recession,Memory Supercycle")'
+        required: true
+        type: string
+      timeframe:
+        description: 'Google Trends timeframe'
+        required: false
+        default: 'today 5-y'
+        type: choice
+        options:
+          - 'today 3-m'
+          - 'today 12-m'
+          - 'today 5-y'
+          - 'all'
+      geo:
+        description: '2-letter ISO country code (blank = Worldwide, e.g. US, HK, CN, JP)'
+        required: false
+        default: ''
+        type: string
+      scale:
+        description: 'Multi-keyword scaling mode'
+        required: false
+        default: 'independent'
+        type: choice
+        options:
+          - 'independent'
+          - 'shared'
+      ticker:
+        description: 'Optional Yahoo Finance market overlay ticker (e.g. SPY, MU, SOXX, NVDA, GLD)'
+        required: false
+        default: ''
+        type: string
+      title:
+        description: 'Optional display title for this custom query'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: google-trends-pages
+  cancel-in-progress: false
+
+jobs:
+  run-custom-query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          pip install -r requirements.txt
+          pip install --no-build-isolation --no-deps -e .
+
+      - name: Fetch on-demand custom query, persist state, and rebuild dashboard
+        env:
+          INPUT_KEYWORDS: ${{ github.event.inputs.keywords }}
+          INPUT_TIMEFRAME: ${{ github.event.inputs.timeframe }}
+          INPUT_GEO: ${{ github.event.inputs.geo }}
+          INPUT_SCALE: ${{ github.event.inputs.scale }}
+          INPUT_TICKER: ${{ github.event.inputs.ticker }}
+          INPUT_TITLE: ${{ github.event.inputs.title }}
+        run: |
+          gtrends-dash -v build-presets \
+            --add-custom \
+            --keywords="$INPUT_KEYWORDS" \
+            --timeframe="$INPUT_TIMEFRAME" \
+            --geo="$INPUT_GEO" \
+            --scale="$INPUT_SCALE" \
+            --ticker="$INPUT_TICKER" \
+            --title="$INPUT_TITLE"
+          gtrends-dash audit
+
+      - name: Commit custom query state, payload, and rebuilt dashboard
+        env:
+          INPUT_KEYWORDS: ${{ github.event.inputs.keywords }}
+        run: |
+          git config user.name "gtrends-bot"
+          git config user.email "gtrends-bot@users.noreply.github.com"
+
+          mkdir -p data/processed data/state dist
+          git add data/state/custom_queries.json data/processed/presets_payload.json dist/index.html dist/google_trends_dashboard.html
+
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore(custom-query): add/refresh custom query [skip ci]"
+            git pull --rebase --autostash -X theirs origin main
+            git push origin main
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload dashboard artifact for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy-pages:
+    needs: run-custom-query
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy updated dashboard to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
