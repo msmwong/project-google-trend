@@ -10,7 +10,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from google_trends.analytics import compute_keyword_analytics, compute_market_correlations
+from google_trends.analytics import (
+    clean_float,
+    compute_keyword_analytics,
+    compute_market_correlations,
+)
 from google_trends.config import (
     CUSTOM_QUERIES_PATH,
     DEFAULT_PRESET_ID,
@@ -33,9 +37,134 @@ from google_trends.market_loader import (
     YahooMarketLoader,
     align_market_to_trends,
 )
+from google_trends.sentiment import (
+    SENTIMENT_SOURCE_LABEL,
+    GoogleNewsSentimentClient,
+    SentimentClientError,
+    align_sentiment_to_bars,
+    classify_sentiment,
+    select_evidence_headlines,
+)
 from google_trends.trends_client import GoogleTrendsClient
 
 logger = logging.getLogger(__name__)
+
+
+def _empty_sentiment_series(n: int) -> tuple[list[float | None], list[float | None], list[int]]:
+    return [None] * n, [None] * n, [0] * n
+
+
+def _attach_sentiment(
+    keywords: list[str],
+    dates: list[str],
+    frequency: str,
+    timeframe: str,
+    series_map: dict[str, dict[str, list[Any]]],
+    stats_map: dict[str, dict[str, Any]],
+    warnings: list[str],
+    include_sentiment: bool,
+    refresh: bool,
+    sentiment_client: GoogleNewsSentimentClient | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Compute and attach strictly causal contextual news sentiment per keyword."""
+    n = len(dates)
+    evidence_map: dict[str, dict[str, Any]] = {}
+
+    if not include_sentiment or n == 0:
+        for kw in keywords:
+            s_sm, s_raw, s_cnt = _empty_sentiment_series(n)
+            series_map[kw]["sentiment"] = s_sm
+            series_map[kw]["sentiment_raw"] = s_raw
+            series_map[kw]["article_count"] = s_cnt
+            stats_map[kw]["sentiment_latest"] = None
+            stats_map[kw]["sentiment_label"] = "No Data"
+            stats_map[kw]["sentiment_at_peak"] = None
+            stats_map[kw]["sentiment_change_13p"] = None
+            stats_map[kw]["sentiment_total_articles"] = 0
+            evidence_map[kw] = {
+                "source": SENTIMENT_SOURCE_LABEL,
+                "total_articles": 0,
+                "earliest_article_date": None,
+                "latest_article_date": None,
+                "headlines": [],
+            }
+        return evidence_map
+
+    s_client = sentiment_client or GoogleNewsSentimentClient()
+    start_date = dates[0]
+    end_date = dates[-1]
+    date_to_idx = {d: idx for idx, d in enumerate(dates)}
+
+    for kw in keywords:
+        try:
+            scored = s_client.fetch_scored_headlines(
+                keyword=kw,
+                start_date=start_date,
+                end_date=end_date,
+                timeframe=timeframe,
+                refresh=refresh,
+            )
+            aligned = align_sentiment_to_bars(scored, dates, frequency=frequency)
+            s_sm: list[float | None] = aligned["sentiment"]
+            s_raw: list[float | None] = aligned["sentiment_raw"]
+            s_cnt: list[int] = aligned["article_count"]
+            in_win: list[dict[str, Any]] = aligned["in_window_articles"]
+
+            series_map[kw]["sentiment"] = s_sm
+            series_map[kw]["sentiment_raw"] = s_raw
+            series_map[kw]["article_count"] = s_cnt
+
+            last_idx = n - 1
+            sent_latest = s_sm[last_idx] if n > 0 else None
+            peak_date = stats_map[kw].get("peak_date")
+            peak_idx = date_to_idx.get(peak_date) if peak_date else None
+            sent_at_peak = s_sm[peak_idx] if peak_idx is not None else None
+
+            sent_chg_13p: float | None = None
+            if (
+                last_idx >= 13
+                and sent_latest is not None
+                and s_sm[last_idx - 13] is not None
+            ):
+                sent_chg_13p = clean_float(sent_latest - s_sm[last_idx - 13])
+
+            total_arts = int(sum(s_cnt))
+            stats_map[kw]["sentiment_latest"] = sent_latest
+            stats_map[kw]["sentiment_label"] = classify_sentiment(sent_latest)
+            stats_map[kw]["sentiment_at_peak"] = sent_at_peak
+            stats_map[kw]["sentiment_change_13p"] = sent_chg_13p
+            stats_map[kw]["sentiment_total_articles"] = total_arts
+
+            art_dates = sorted(a["date"] for a in in_win if a.get("date"))
+            curated = select_evidence_headlines(in_win, peak_date=peak_date, max_items=24)
+            evidence_map[kw] = {
+                "source": SENTIMENT_SOURCE_LABEL,
+                "total_articles": total_arts,
+                "earliest_article_date": art_dates[0] if art_dates else None,
+                "latest_article_date": art_dates[-1] if art_dates else None,
+                "headlines": curated,
+            }
+        except (SentimentClientError, Exception) as exc:
+            logger.warning("Contextual sentiment unavailable for '%s': %s", kw, exc)
+            warnings.append(f"Contextual news sentiment unavailable for '{kw}': {exc}")
+            s_sm, s_raw, s_cnt = _empty_sentiment_series(n)
+            series_map[kw]["sentiment"] = s_sm
+            series_map[kw]["sentiment_raw"] = s_raw
+            series_map[kw]["article_count"] = s_cnt
+            stats_map[kw]["sentiment_latest"] = None
+            stats_map[kw]["sentiment_label"] = "No Data"
+            stats_map[kw]["sentiment_at_peak"] = None
+            stats_map[kw]["sentiment_change_13p"] = None
+            stats_map[kw]["sentiment_total_articles"] = 0
+            evidence_map[kw] = {
+                "source": SENTIMENT_SOURCE_LABEL,
+                "total_articles": 0,
+                "earliest_article_date": None,
+                "latest_article_date": None,
+                "headlines": [],
+            }
+
+    return evidence_map
 
 
 def run_query(
@@ -45,13 +174,15 @@ def run_query(
     scale: str = "independent",
     ticker: str = "",
     refresh: bool = False,
+    include_sentiment: bool = True,
     query_id: str | None = None,
     title: str | None = None,
     description: str | None = None,
     trends_client: GoogleTrendsClient | None = None,
     market_loader: YahooMarketLoader | None = None,
+    sentiment_client: GoogleNewsSentimentClient | None = None,
 ) -> dict[str, Any]:
-    """Execute an end-to-end Google Trends + optional Yahoo Finance query returning QueryResult."""
+    """Execute an end-to-end Google Trends + optional Yahoo Finance + News Sentiment query."""
     kw_list = parse_keywords(keywords)
     tf = validate_timeframe(timeframe)
     geo_code = validate_geo(geo)
@@ -69,7 +200,7 @@ def run_query(
         refresh=refresh,
     )
 
-    series_map: dict[str, dict[str, list[float | None]]] = {}
+    series_map: dict[str, dict[str, list[Any]]] = {}
     stats_map: dict[str, dict[str, Any]] = {}
     rolling_window = 52
     min_periods = 12
@@ -87,6 +218,20 @@ def run_query(
         min_periods = min_p
 
     warnings = list(trends_data.warnings)
+
+    sentiment_evidence = _attach_sentiment(
+        keywords=trends_data.keywords,
+        dates=trends_data.dates,
+        frequency=trends_data.frequency,
+        timeframe=tf,
+        series_map=series_map,
+        stats_map=stats_map,
+        warnings=warnings,
+        include_sentiment=include_sentiment,
+        refresh=refresh,
+        sentiment_client=sentiment_client,
+    )
+
     market_obj: dict[str, Any] | None = None
 
     if symbol:
@@ -113,11 +258,12 @@ def run_query(
         f"Google Trends search interest for {', '.join(trends_data.keywords)}"
         + (f" overlaid with {symbol}" if symbol else "")
     )
-    source_str = (
-        "Google Trends (trends.google.com) & Yahoo Finance v8"
-        if market_obj is not None
-        else "Google Trends (trends.google.com)"
-    )
+    sources = ["Google Trends (trends.google.com)"]
+    if market_obj is not None:
+        sources.append("Yahoo Finance v8")
+    if include_sentiment:
+        sources.append("Google News RSS")
+    source_str = " & ".join(sources)
 
     return {
         "id": resolved_id,
@@ -134,6 +280,7 @@ def run_query(
         "is_partial": trends_data.is_partial,
         "series": series_map,
         "stats": stats_map,
+        "sentiment_evidence": sentiment_evidence,
         "market": market_obj,
         "meta": {
             "rolling_window": rolling_window,
@@ -215,16 +362,19 @@ def upsert_custom_query_spec(
 
 def build_presets_payload(
     refresh: bool = False,
+    include_sentiment: bool = True,
     extra_query: dict[str, Any] | None = None,
     persist_extra: bool = True,
     output_path: Path | None = None,
     state_path: Path | None = None,
     trends_client: GoogleTrendsClient | None = None,
     market_loader: YahooMarketLoader | None = None,
+    sentiment_client: GoogleNewsSentimentClient | None = None,
 ) -> dict[str, Any]:
     """Build and save `data/processed/presets_payload.json` for all flagship + custom queries."""
     t_client = trends_client or GoogleTrendsClient()
     m_loader = market_loader or YahooMarketLoader()
+    s_client = sentiment_client or GoogleNewsSentimentClient()
 
     if extra_query is not None:
         custom_specs = upsert_custom_query_spec(
@@ -238,12 +388,13 @@ def build_presets_payload(
     presets_results: list[dict[str, Any]] = []
     for preset in FLAGSHIP_PRESETS:
         logger.info(
-            "Building preset '%s' (%s, tf=%s, geo=%s, ticker=%s)",
+            "Building preset '%s' (%s, tf=%s, geo=%s, ticker=%s, sentiment=%s)",
             preset["id"],
             preset["keywords"],
             preset["timeframe"],
             preset["geo"] or "Worldwide",
             preset.get("ticker", ""),
+            include_sentiment,
         )
         res = run_query(
             keywords=preset["keywords"],
@@ -252,11 +403,13 @@ def build_presets_payload(
             scale=preset["scale"],
             ticker=preset.get("ticker", ""),
             refresh=refresh,
+            include_sentiment=include_sentiment,
             query_id=preset["id"],
             title=preset["title"],
             description=preset["description"],
             trends_client=t_client,
             market_loader=m_loader,
+            sentiment_client=s_client,
         )
         presets_results.append(res)
 
@@ -270,11 +423,13 @@ def build_presets_payload(
             scale=spec.get("scale", "independent"),
             ticker=spec.get("ticker", ""),
             refresh=refresh,
+            include_sentiment=include_sentiment,
             query_id=spec.get("id"),
             title=spec.get("title"),
             description=spec.get("description"),
             trends_client=t_client,
             market_loader=m_loader,
+            sentiment_client=s_client,
         )
         custom_results.append(res)
 
@@ -318,6 +473,8 @@ def format_csv(result: dict[str, Any]) -> str:
                 f"{kw}__z_rolling",
                 f"{kw}__z_pit",
                 f"{kw}__pct_pit",
+                f"{kw}__sentiment",
+                f"{kw}__article_count",
             ]
         )
     if market:
@@ -333,7 +490,15 @@ def format_csv(result: dict[str, Any]) -> str:
         ]
         for kw in keywords:
             s = series_map.get(kw) or {}
-            for field in ("raw", "ma_4", "z_rolling", "z_pit", "pct_pit"):
+            for field in (
+                "raw",
+                "ma_4",
+                "z_rolling",
+                "z_pit",
+                "pct_pit",
+                "sentiment",
+                "article_count",
+            ):
                 arr = s.get(field) or []
                 val = arr[idx] if idx < len(arr) else None
                 row.append("" if val is None else val)

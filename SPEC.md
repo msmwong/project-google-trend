@@ -217,4 +217,59 @@ Both `/api/trends` and each entry inside `presets_payload.json["presets"]` MUST 
   - `scale` (default `independent`, allowed: `independent`, `shared`)
   - `ticker` (default `""`, optional Yahoo Finance symbol)
   - `refresh` (default `false`, bool)
-- `GET /api/export.csv` — Same query params as `/api/trends`; returns `text/csv` attachment with `date`, `is_partial`, per-keyword `raw`, `ma_4`, `z_rolling`, `z_pit`, `pct_pit`, and optional market `close` & `indexed_100`.
+- `GET /api/export.csv` — Same query params as `/api/trends`; returns `text/csv` attachment with `date`, `is_partial`, per-keyword `raw`, `ma_4`, `z_rolling`, `z_pit`, `pct_pit`, `sentiment`, `article_count`, and optional market `close` & `indexed_100`.
+
+---
+
+## 6. Contextual Sentiment Overlay Contract (`sentiment.py`)
+
+To distinguish *attention volume* (Google Trends `0–100`) from *narrative polarity* (e.g., bullish `"Memory Supercycle"` talk in 1H 2026 vs. skeptical/bearish `"cracks emerge / bust"` talk in late 2026), every `QueryResult` optionally includes a strictly causal **Contextual News Sentiment Overlay** (`sentiment=true` by default on `/api/trends` and all flagship presets):
+
+### Data Source & Scoring Methodology
+1. **Free Multi-Year Historical Headlines**: Time-sliced Google News RSS queries (`https://news.google.com/rss/search?q="keyword"+after:YYYY-MM-DD+before:YYYY-MM-DD`), disk-cached in `data/raw/` (6h TTL), deduplicated by normalized title + UTC date.
+2. **Target-Keyword Masking**: Before scoring a headline, mask occurrences of the query keyword itself (e.g., `"recession"`, `"memory supercycle"`, `"ai bubble"`) so the score measures **surrounding narrative context** rather than the intrinsic polarity of the keyword itself.
+3. **Finance & Macro Contextual Lexicon (`-100` to `+100`)**:
+   - Domain-tuned bullish/positive terms (`boom`, `surge`, `rally`, `shortage`, `pricing power`, `strong demand`, `soaring`, `back in motion`, `torque`, `record`, `upgrade`, `outperform`, `avoid`, `soft landing`, `resilient`, `expansion`, `breakout`, `bullish`, `fueling`, `accelerate`, `upside`, etc.) and bearish/negative terms (`bust`, `cracks`, `oversupply`, `peak near`, `peak`, `bubble`, `crash`, `slump`, `decline`, `fears`, `threat`, `threats`, `warning`, `risk`, `slowdown`, `downturn`, `fading`, `ending`, `over`, `ailing`, `slips`, `plunge`, `selloff`, `bearish`, `headwind`, `weakness`, `downside`, `glut`, `concern`, `skepticism`, etc.).
+   - Handles phrase overrides (`"cracks emerge"`, `"supercycle bust"`, `"peak near"`, `"back in motion"`, `"avoid a recession"`, `"soft landing"`, `"no longer guarantee"`, `"isn't in a"`), negation window flipping (`not`, `no`, `isn't`, `never`, `without`, `avoid`), and rhetorical question skepticism penalty (`?` paired with peak/over/bubble/end/threat).
+4. **Strictly Causal Bar Alignment (Zero Look-Ahead)**:
+   - Each article published on date $d$ is assigned to the first Trends bar $t$ with `bar_end_date >= d` (no future article ever enters an earlier bar!).
+   - `sentiment_raw[t]`: mean headline score (`-100..+100`) within bar $t$ (`null` if 0 articles in bar $t$).
+   - `article_count[t]`: integer count of scored headlines in bar $t$.
+   - `sentiment[t]`: strictly causal volume-weighted exponentially decaying rolling score (`-100..+100`) computed strictly from articles at bars $\le t$ (half-life = 6 periods for weekly, 14 for daily, 3 for monthly; decays gently toward `0` when coverage dries up beyond 26 periods without leaking future bars). Verified by end-truncation invariance `<= 1e-12`!
+
+### Schema Extensions on `QueryResult`
+- Inside `series[kw]`:
+  - `"sentiment"`: `[null | float, ...]` (causal smoothed contextual sentiment `-100..+100`)
+  - `"sentiment_raw"`: `[null | float, ...]` (per-bar mean raw headline score `-100..+100`)
+  - `"article_count"`: `[int, ...]` (scored headlines per bar)
+- Inside `stats[kw]`:
+  - `"sentiment_latest"`: `float | null` (latest causal `sentiment`)
+  - `"sentiment_label"`: `"Bullish" | "Positive" | "Neutral" | "Negative" | "Bearish" | "No Data"` (`>= +30` Bullish, `+10..+30` Positive, `-10..+10` Neutral, `-30..-10` Negative, `<= -30` Bearish)
+  - `"sentiment_at_peak"`: `float | null` (causal `sentiment` at `peak_date`, allowing instant comparison of peak-attention sentiment vs. latest sentiment!)
+  - `"sentiment_change_13p"`: `float | null` (change in causal sentiment vs. 13 periods ago)
+  - `"sentiment_total_articles"`: `int` (total unique dated headlines scored across window)
+- Top-level `sentiment_evidence`:
+  ```json
+  {
+    "Memory Supercycle": {
+      "source": "Google News RSS (Time-Sliced Contextual Finance Lexicon)",
+      "total_articles": 145,
+      "earliest_article_date": "2025-11-12",
+      "latest_article_date": "2026-12-09",
+      "headlines": [
+        {
+          "date": "2026-12-09",
+          "title": "Cracks Emerge in Memory Supercycle After Threats to AI Demand",
+          "publisher": "Bloomberg",
+          "url": "https://news.google.com/...",
+          "score": -68.0,
+          "label": "Bearish",
+          "bucket": "recent"
+        }
+      ]
+    }
+  }
+  ```
+  (`headlines` stores up to 24 curated representative articles spanning `recent`, `peak_window`, `most_positive`, and `most_negative` — deduplicated and sorted by date descending — keeping `presets_payload.json` lean while giving 100% transparent headline auditability!).
+- FastAPI `/api/trends` & `/api/export.csv`: add query param `sentiment: bool = Query(True)` so live queries include contextual sentiment automatically (and can be toggled off for ultra-fast trends-only calls).
+

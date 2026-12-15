@@ -103,6 +103,36 @@
       --status-busy: #D97706;
       --status-error: #DC2626;
 
+      /* === Contextual Sentiment Tokens (Phase 2 — Light Mode) === */
+      --sent-bullish: #047857;            /* >= +30 : Deep Emerald (5.5:1 on #FFF) */
+      --sent-bullish-bg: rgba(4, 120, 87, 0.11);
+      --sent-bullish-border: rgba(4, 120, 87, 0.34);
+
+      --sent-positive: #0D9488;           /* +10..+30 : Soft Green / Teal */
+      --sent-positive-bg: rgba(13, 148, 136, 0.10);
+      --sent-positive-border: rgba(13, 148, 136, 0.30);
+
+      --sent-neutral: #475569;            /* -10..+10 : Cool Slate */
+      --sent-neutral-bg: rgba(71, 85, 105, 0.10);
+      --sent-neutral-border: rgba(71, 85, 105, 0.26);
+
+      --sent-negative: #EA580C;           /* -30..-10 : Amber / Orange-Coral */
+      --sent-negative-bg: rgba(234, 88, 12, 0.11);
+      --sent-negative-border: rgba(234, 88, 12, 0.32);
+
+      --sent-bearish: #DC2626;            /* <= -30 : Crimson / Rose */
+      --sent-bearish-bg: rgba(220, 38, 38, 0.11);
+      --sent-bearish-border: rgba(220, 38, 38, 0.34);
+
+      --sent-nodata: #64748B;             /* No Data / null */
+      --sent-nodata-bg: rgba(100, 116, 139, 0.08);
+      --sent-nodata-border: rgba(100, 116, 139, 0.24);
+
+      /* Diverging SVG Area Fills (above/below 0) & Article Volume Ticks */
+      --sent-pos-fill: rgba(4, 120, 87, 0.18);
+      --sent-neg-fill: rgba(220, 38, 38, 0.18);
+      --sent-vol-bar: rgba(100, 116, 139, 0.26);
+
       /* === Typography === */
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
       --font-mono: 'JetBrains Mono', 'SF Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
@@ -210,6 +240,36 @@
       --status-static: #60A5FA;
       --status-busy: #FBBF24;
       --status-error: #F87171;
+
+      /* === Contextual Sentiment Tokens (Phase 2 — Dark Mode) === */
+      --sent-bullish: #34D399;            /* >= +30 : Luminous Emerald */
+      --sent-bullish-bg: rgba(52, 211, 153, 0.15);
+      --sent-bullish-border: rgba(52, 211, 153, 0.38);
+
+      --sent-positive: #2DD4BF;           /* +10..+30 : Mint Teal */
+      --sent-positive-bg: rgba(45, 212, 191, 0.14);
+      --sent-positive-border: rgba(45, 212, 191, 0.34);
+
+      --sent-neutral: #94A3B8;            /* -10..+10 : Cool Slate */
+      --sent-neutral-bg: rgba(148, 163, 184, 0.14);
+      --sent-neutral-border: rgba(148, 163, 184, 0.30);
+
+      --sent-negative: #FB923C;           /* -30..-10 : Warm Coral-Amber */
+      --sent-negative-bg: rgba(251, 146, 60, 0.15);
+      --sent-negative-border: rgba(251, 146, 60, 0.36);
+
+      --sent-bearish: #F87171;            /* <= -30 : Luminous Crimson */
+      --sent-bearish-bg: rgba(248, 113, 113, 0.16);
+      --sent-bearish-border: rgba(248, 113, 113, 0.38);
+
+      --sent-nodata: #94A3B8;
+      --sent-nodata-bg: rgba(148, 163, 184, 0.10);
+      --sent-nodata-border: rgba(148, 163, 184, 0.24);
+
+      /* Diverging SVG Area Fills (above/below 0) & Article Volume Ticks */
+      --sent-pos-fill: rgba(52, 211, 153, 0.20);
+      --sent-neg-fill: rgba(248, 113, 113, 0.22);
+      --sent-vol-bar: rgba(148, 163, 184, 0.28);
 
       /* === Shadows (Flat crisp borders in dark mode) === */
       --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
@@ -1362,8 +1422,8 @@
       left: 0;
       z-index: 25;
       pointer-events: none;
-      min-width: 215px;
-      max-width: 300px;
+      min-width: 260px;
+      max-width: 400px;
       background: var(--bg-tooltip);
       border: 1px solid var(--border-default);
       border-radius: var(--radius-md);
@@ -1414,7 +1474,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 125px;
+      max-width: 165px;
     }
 
     .tt-val {
@@ -1963,6 +2023,410 @@
         grid-template-columns: 1fr;
       }
     }
+
+    /* === PHASE 2: CONTEXTUAL SENTIMENT & NARRATIVE EVIDENCE === */
+    .sent-dual-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 4px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+    }
+    .sent-dual-dot span {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .sent-dual-dot span:first-child {
+      background: var(--sent-bullish);
+    }
+    .sent-dual-dot span:last-child {
+      background: var(--sent-bearish);
+    }
+    .toggle-pill:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .sent-badge {
+      height: 20px;
+      padding: 0 7px;
+      border-radius: var(--radius-pill);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    .sent-bullish {
+      color: var(--sent-bullish);
+      background: var(--sent-bullish-bg);
+      border: 1px solid var(--sent-bullish-border);
+    }
+    .sent-positive {
+      color: var(--sent-positive);
+      background: var(--sent-positive-bg);
+      border: 1px solid var(--sent-positive-border);
+    }
+    .sent-neutral {
+      color: var(--sent-neutral);
+      background: var(--sent-neutral-bg);
+      border: 1px solid var(--sent-neutral-border);
+    }
+    .sent-negative {
+      color: var(--sent-negative);
+      background: var(--sent-negative-bg);
+      border: 1px solid var(--sent-negative-border);
+    }
+    .sent-bearish {
+      color: var(--sent-bearish);
+      background: var(--sent-bearish-bg);
+      border: 1px solid var(--sent-bearish-border);
+    }
+    .sent-nodata {
+      color: var(--sent-nodata);
+      background: var(--sent-nodata-bg);
+      border: 1px dashed var(--sent-nodata-border);
+    }
+
+    .kpi-sent-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 7px 0 0;
+      margin-top: 8px;
+      border-top: 1px dashed var(--border-subtle);
+    }
+    .kpi-sent-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .kpi-shift-chip {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px 6px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .charts-stack {
+      position: relative;
+      width: 100%;
+    }
+    .sent-subpanel {
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+    .sent-subpanel[hidden] {
+      display: none;
+    }
+    .sent-sub-header {
+      min-height: 28px;
+      padding: 4px 16px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+    }
+    .sent-sub-left {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sent-sub-eyebrow {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .sent-sub-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .sent-sub-key i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .sent-sub-right {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .sent-focus-pills {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .sent-focus-pill {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sent-focus-pill:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .sent-focus-pill.active {
+      background: var(--primary-tint);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .sent-vol-legend {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-left: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sent-vol-swatch {
+      width: 7px;
+      height: 9px;
+      border-radius: 1px;
+      background: var(--sent-vol-bar);
+      display: inline-block;
+    }
+    .chart-wrap.sent-chart {
+      height: 164px;
+      min-height: 140px;
+    }
+
+    /* === CARD C: NARRATIVE & HEADLINE EVIDENCE PANEL === */
+    .evidence-card[hidden] {
+      display: none;
+    }
+    .evidence-kw-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .evidence-kw-tab {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .evidence-kw-tab:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .evidence-kw-tab.active {
+      color: var(--text-primary);
+    }
+    .evidence-kw-tab.active[data-kw-idx="0"] { background: var(--series-1-bg); border-color: var(--series-1); }
+    .evidence-kw-tab.active[data-kw-idx="1"] { background: var(--series-2-bg); border-color: var(--series-2); }
+    .evidence-kw-tab.active[data-kw-idx="2"] { background: var(--series-3-bg); border-color: var(--series-3); }
+    .evidence-kw-tab.active[data-kw-idx="3"] { background: var(--series-4-bg); border-color: var(--series-4); }
+    .evidence-kw-tab.active[data-kw-idx="4"] { background: var(--series-5-bg); border-color: var(--series-5); }
+
+    .evidence-filter-strip {
+      padding: 8px 16px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .evidence-filter-pill {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .evidence-filter-pill:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .evidence-filter-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+    }
+
+    .evidence-feed {
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .evidence-row {
+      display: grid;
+      grid-template-columns: 88px 64px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background 120ms ease;
+    }
+    .evidence-row:last-child {
+      border-bottom: none;
+    }
+    .evidence-row:hover {
+      background: var(--bg-hover);
+    }
+    .evidence-date {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .evidence-score-pill {
+      width: 56px;
+      height: 22px;
+      line-height: 20px;
+      text-align: center;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-block;
+    }
+    .evidence-headline-cell {
+      min-width: 0;
+    }
+    .evidence-headline-link {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      text-decoration: none;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.38;
+    }
+    a.evidence-headline-link:hover {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+    .evidence-ext-icon {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+    .evidence-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .evidence-publisher {
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .evidence-bucket-tag {
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .bucket-recent {
+      background: var(--primary-tint);
+      color: var(--primary);
+    }
+    .bucket-peak_window {
+      background: var(--regime-elevated-bg);
+      color: var(--regime-elevated);
+    }
+    .bucket-most_positive {
+      background: var(--sent-bullish-bg);
+      color: var(--sent-bullish);
+    }
+    .bucket-most_negative {
+      background: var(--sent-bearish-bg);
+      color: var(--sent-bearish);
+    }
+    .evidence-empty {
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+    .evidence-footer {
+      padding: 8px 16px;
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    @media (max-width: 640px) {
+      .chart-wrap.sent-chart {
+        height: 140px;
+      }
+      .evidence-row {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        padding: 10px 12px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -2091,6 +2555,10 @@
             <div id="mainChartSub" class="card-sub">Loading dataset...</div>
           </div>
           <div class="card-tools">
+            <button type="button" id="sentimentToggleBtn" class="toggle-pill active" aria-pressed="true" title="Toggle synchronized contextual news sentiment panel">
+              <span class="sent-dual-dot" aria-hidden="true"><span></span><span></span></span>
+              <span>Sentiment</span>
+            </button>
             <button type="button" id="smaToggleBtn" class="toggle-pill" aria-pressed="false" title="Overlay 4-period simple moving average">4P SMA</button>
             <div id="marketAxisToggle" class="seg-track" role="group" aria-label="Market Right Axis Scale" hidden>
               <button type="button" class="seg-btn active" data-mkt-mode="price">Price</button>
@@ -2108,8 +2576,28 @@
 
         <div id="mainLegendStrip" class="legend-strip"></div>
 
-        <div id="mainChartWrap" class="chart-wrap main-chart">
-          <svg id="mainChartSvg" role="img" aria-label="Dual-axis Google Trends and market benchmark chart"></svg>
+        <div id="chartsStackWrap" class="charts-stack">
+          <div id="mainChartWrap" class="chart-wrap main-chart">
+            <svg id="mainChartSvg" role="img" aria-label="Dual-axis Google Trends and market benchmark chart"></svg>
+          </div>
+
+          <div id="sentimentSubPanel" class="sent-subpanel" hidden>
+            <div class="sent-sub-header">
+              <div class="sent-sub-left">
+                <span class="sent-sub-eyebrow">Contextual Sentiment (&minus;100 to +100)</span>
+                <span class="sent-sub-key"><i style="background:var(--sent-bullish);"></i>&ge;+30 Bullish</span>
+                <span class="sent-sub-key"><i style="background:var(--sent-bearish);"></i>&le;&minus;30 Bearish</span>
+              </div>
+              <div class="sent-sub-right">
+                <div id="sentimentFocusPills" class="sent-focus-pills" role="group" aria-label="Sentiment Focus Keyword"></div>
+                <span class="sent-vol-legend" title="Dated news headlines scored per period"><span class="sent-vol-swatch" aria-hidden="true"></span>Articles</span>
+              </div>
+            </div>
+            <div id="sentChartWrap" class="chart-wrap sent-chart">
+              <svg id="sentChartSvg" role="img" aria-label="Synchronized contextual news sentiment chart"></svg>
+            </div>
+          </div>
+
           <div id="mainTooltip" class="chart-tooltip"></div>
           <div id="loadingVeil" class="loading-veil" hidden>
             <div class="spinner" aria-hidden="true"></div>
@@ -2132,6 +2620,7 @@
                 <th data-sort="keyword">Keyword</th>
                 <th data-sort="latest">Latest</th>
                 <th data-sort="regime">Regime</th>
+                <th data-sort="sentiment_latest">Sentiment</th>
                 <th data-sort="z_rolling_latest">Rolling Z</th>
                 <th data-sort="z_pit_latest">PIT Z</th>
                 <th data-sort="percentile_latest">Pct</th>
@@ -2144,6 +2633,22 @@
             </thead>
             <tbody id="scorecardBody"></tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- CARD C: NARRATIVE & HEADLINE EVIDENCE PANEL -->
+      <div id="evidenceCard" class="card evidence-card" hidden>
+        <div class="card-header">
+          <div class="card-title-block">
+            <div class="card-title">Narrative &amp; Headline Evidence</div>
+            <div id="evidenceCoverageSub" class="card-sub mono"></div>
+          </div>
+          <div id="evidenceKwTabs" class="evidence-kw-tabs" role="tablist" aria-label="Evidence Keyword Selector"></div>
+        </div>
+        <div id="evidenceBucketStrip" class="evidence-filter-strip" role="group" aria-label="Headline Bucket Filter"></div>
+        <div id="evidenceFeed" class="evidence-feed"></div>
+        <div class="evidence-footer">
+          <strong>Methodology:</strong> Target query keywords are masked before scoring headlines so polarity reflects surrounding market narrative rather than intrinsic term valence. Articles are strictly backward-aligned to Trends bars.
         </div>
       </div>
     </section>
@@ -2335,6 +2840,22 @@
         Insufficient: { slug: 'insufficient', glyph: '—' }
       };
 
+      var SENTIMENT_META = {
+        Bullish: { slug: 'bullish', glyph: '▲' },
+        Positive: { slug: 'positive', glyph: '↗' },
+        Neutral: { slug: 'neutral', glyph: '●' },
+        Negative: { slug: 'negative', glyph: '↘' },
+        Bearish: { slug: 'bearish', glyph: '▼' },
+        'No Data': { slug: 'nodata', glyph: '—' }
+      };
+
+      var BUCKET_META = {
+        recent: { label: 'Recent', cls: 'bucket-recent' },
+        peak_window: { label: 'Peak Window', cls: 'bucket-peak_window' },
+        most_positive: { label: 'Most Positive', cls: 'bucket-most_positive' },
+        most_negative: { label: 'Most Negative', cls: 'bucket-most_negative' }
+      };
+
       var state = {
         payload: {
           generated_at_utc: '',
@@ -2359,6 +2880,11 @@
         // Display & visualization state
         displayMode: 'raw',      // 'raw' | 'z_rolling' | 'z_pit' | 'pct_pit'
         showSma4: false,
+        showSentiment: true,     // ON by default whenever sentiment data exists
+        sentimentFocus: null,    // keyword string | '__all__' | null
+        evidenceKeyword: null,
+        evidenceBucket: 'all',
+        syncHover: null,
         marketAxisMode: 'price', // 'price' | 'indexed_100'
         hiddenSeries: {},        // { [kw]: true }
         hideMarket: false,
@@ -2484,6 +3010,76 @@
         return '<span class="regime-badge regime-' + info.slug + '">' + info.glyph + ' ' + escapeHtml(r) + '</span>';
       }
 
+      function classifySentimentLabel(score) {
+        if (!isFiniteNum(score)) return 'No Data';
+        if (score >= 30) return 'Bullish';
+        if (score >= 10) return 'Positive';
+        if (score > -10) return 'Neutral';
+        if (score > -30) return 'Negative';
+        return 'Bearish';
+      }
+
+      function sentimentInfo(label) {
+        return SENTIMENT_META[label] || SENTIMENT_META['No Data'];
+      }
+
+      function sentimentColorVar(labelOrScore) {
+        var lbl = typeof labelOrScore === 'number' ? classifySentimentLabel(labelOrScore) : (labelOrScore || 'No Data');
+        return 'var(--sent-' + sentimentInfo(lbl).slug + ')';
+      }
+
+      function fmtSentimentScore(score) {
+        if (!isFiniteNum(score)) return '—';
+        var rounded = Math.round(score);
+        if (rounded > 0) return '+' + rounded;
+        return String(rounded);
+      }
+
+      function renderSentimentBadge(score, label, compact) {
+        var resolvedLabel = label || classifySentimentLabel(score);
+        var info = sentimentInfo(resolvedLabel);
+        if (!isFiniteNum(score) || resolvedLabel === 'No Data') {
+          return '<span class="sent-badge sent-nodata">— No Data</span>';
+        }
+        var text = compact
+          ? (info.glyph + ' ' + fmtSentimentScore(score) + ' ' + resolvedLabel)
+          : (info.glyph + ' ' + fmtSentimentScore(score) + ' ' + resolvedLabel);
+        return '<span class="sent-badge sent-' + info.slug + '">' + escapeHtml(text) + '</span>';
+      }
+
+      function isSafeHttpUrl(url) {
+        return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+      }
+
+      function keywordHasSentiment(res, kw) {
+        if (!res || !res.series || !res.series[kw]) return false;
+        var arr = res.series[kw].sentiment;
+        if (!Array.isArray(arr)) return false;
+        for (var i = 0; i < arr.length; i++) {
+          if (isFiniteNum(arr[i])) return true;
+        }
+        return false;
+      }
+
+      function hasAnySentimentData(res) {
+        if (!res || !Array.isArray(res.keywords)) return false;
+        for (var i = 0; i < res.keywords.length; i++) {
+          if (keywordHasSentiment(res, res.keywords[i])) return true;
+        }
+        return false;
+      }
+
+      function hasAnySentimentEvidence(res) {
+        if (!res || !res.sentiment_evidence || !Array.isArray(res.keywords)) return false;
+        for (var i = 0; i < res.keywords.length; i++) {
+          var ev = res.sentiment_evidence[res.keywords[i]];
+          if (ev && ((Array.isArray(ev.headlines) && ev.headlines.length > 0) || ev.total_articles > 0)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
       function timeframeShortLabel(tfId) {
         var map = {
           'today 3-m': '3M',
@@ -2585,19 +3181,31 @@
 
         mainChartTitle: document.getElementById('mainChartTitle'),
         mainChartSub: document.getElementById('mainChartSub'),
+        sentimentToggleBtn: document.getElementById('sentimentToggleBtn'),
         smaToggleBtn: document.getElementById('smaToggleBtn'),
         marketAxisToggle: document.getElementById('marketAxisToggle'),
         zoomControl: document.getElementById('zoomControl'),
         resetZoomBtn: document.getElementById('resetZoomBtn'),
         mainLegendStrip: document.getElementById('mainLegendStrip'),
+        chartsStackWrap: document.getElementById('chartsStackWrap'),
         mainChartWrap: document.getElementById('mainChartWrap'),
         mainChartSvg: document.getElementById('mainChartSvg'),
+        sentimentSubPanel: document.getElementById('sentimentSubPanel'),
+        sentimentFocusPills: document.getElementById('sentimentFocusPills'),
+        sentChartWrap: document.getElementById('sentChartWrap'),
+        sentChartSvg: document.getElementById('sentChartSvg'),
         mainTooltip: document.getElementById('mainTooltip'),
         loadingVeil: document.getElementById('loadingVeil'),
         loadingText: document.getElementById('loadingText'),
 
         scorecardTable: document.getElementById('scorecardTable'),
         scorecardBody: document.getElementById('scorecardBody'),
+
+        evidenceCard: document.getElementById('evidenceCard'),
+        evidenceCoverageSub: document.getElementById('evidenceCoverageSub'),
+        evidenceKwTabs: document.getElementById('evidenceKwTabs'),
+        evidenceBucketStrip: document.getElementById('evidenceBucketStrip'),
+        evidenceFeed: document.getElementById('evidenceFeed'),
 
         corrChartSub: document.getElementById('corrChartSub'),
         corrHeaderPills: document.getElementById('corrHeaderPills'),
@@ -2907,6 +3515,7 @@
         qs.set('timeframe', params.timeframe);
         qs.set('geo', params.geo);
         qs.set('scale', params.scale);
+        qs.set('sentiment', 'true');
         if (params.ticker) qs.set('ticker', params.ticker);
 
         var url = (state.apiBase || '') + '/api/trends?' + qs.toString();
@@ -3243,6 +3852,31 @@
         state.hideMarket = false;
         state.leadLagKeyword = state.keywords[0] || null;
 
+        // Default sentiment focus to first keyword with sentiment data
+        var firstSentKw = null;
+        for (var si = 0; si < state.keywords.length; si++) {
+          if (keywordHasSentiment(result, state.keywords[si])) {
+            firstSentKw = state.keywords[si];
+            break;
+          }
+        }
+        state.sentimentFocus = firstSentKw || state.keywords[0] || null;
+        state.showSentiment = true;
+
+        // Default evidence keyword to first keyword with headlines
+        var firstEvKw = null;
+        if (result.sentiment_evidence) {
+          for (var ei = 0; ei < state.keywords.length; ei++) {
+            var evObj = result.sentiment_evidence[state.keywords[ei]];
+            if (evObj && Array.isArray(evObj.headlines) && evObj.headlines.length > 0) {
+              firstEvKw = state.keywords[ei];
+              break;
+            }
+          }
+        }
+        state.evidenceKeyword = firstEvKw || state.keywords[0] || null;
+        state.evidenceBucket = 'all';
+
         var n = Array.isArray(result.dates) ? result.dates.length : 0;
         state.zoomPreset = 'all';
         state.zoomStartIdx = 0;
@@ -3337,6 +3971,29 @@
           var peakStr = isFiniteNum(st.peak) ? fmtNum(st.peak, 0) + ' (' + fmtNum(st.pct_of_peak, 0) + '%)' : '—';
           var peakTitle = st.peak_date ? 'Peak on ' + st.peak_date : '';
 
+          var sentRowHtml = '';
+          var hasStatSent = (typeof st.sentiment_label === 'string' && st.sentiment_label !== '') ||
+                            isFiniteNum(st.sentiment_latest) ||
+                            (isFiniteNum(st.sentiment_total_articles) && st.sentiment_total_articles > 0);
+          if (hasStatSent) {
+            var sentBadgeHtml = renderSentimentBadge(st.sentiment_latest, st.sentiment_label, true);
+            var shiftHtml = '';
+            if (isFiniteNum(st.sentiment_at_peak) && isFiniteNum(st.sentiment_latest)) {
+              var pkColor = sentimentColorVar(st.sentiment_at_peak);
+              var nowColor = sentimentColorVar(st.sentiment_latest);
+              shiftHtml = '<span class="kpi-shift-chip" title="Contextual sentiment at Peak Attention vs. Latest">' +
+                'At Peak <span style="color:' + pkColor + '">' + escapeHtml(fmtSentimentScore(st.sentiment_at_peak)) + '</span>' +
+                ' &rarr; Now <span style="color:' + nowColor + '">' + escapeHtml(fmtSentimentScore(st.sentiment_latest)) + '</span>' +
+                '</span>';
+            } else if (isFiniteNum(st.sentiment_total_articles) && st.sentiment_total_articles > 0) {
+              shiftHtml = '<span class="kpi-shift-chip">' + escapeHtml(String(st.sentiment_total_articles)) + ' headlines</span>';
+            }
+            sentRowHtml = '<div class="kpi-sent-row">' +
+              '<div class="kpi-sent-left"><span class="kpi-micro">Sentiment</span>' + sentBadgeHtml + '</div>' +
+              shiftHtml +
+            '</div>';
+          }
+
           html += '<article class="kpi-card kw-' + (i % 5) + '">' +
             '<div class="kpi-row-1">' +
               '<div class="kpi-ident">' +
@@ -3356,6 +4013,7 @@
                 '<span class="kpi-z-val ' + zCls + '">' + (isFiniteNum(zVal) ? fmtSigned(zVal, 2, 'σ') : '—') + '</span>' +
               '</div>' +
             '</div>' +
+            sentRowHtml +
             '<div class="kpi-row-3">' +
               '<div class="kpi-foot-cell" title="' + escapeHtml(peakTitle) + '">' +
                 '<span class="kpi-micro">Peak (% Pk)</span>' +
@@ -3610,6 +4268,12 @@
           dom.mainChartTitle.textContent = 'No Query Loaded';
           dom.mainChartSub.textContent = 'Select a flagship preset above or enter keywords to begin.';
           dom.marketAxisToggle.hidden = true;
+          dom.sentimentToggleBtn.disabled = true;
+          dom.sentimentToggleBtn.classList.remove('active');
+          dom.sentimentToggleBtn.setAttribute('aria-pressed', 'false');
+          dom.sentimentSubPanel.hidden = true;
+          dom.sentChartSvg.innerHTML = '';
+          state.syncHover = null;
           var emptyTxt = svgEl('text', {
             x: W / 2, y: H / 2, 'text-anchor': 'middle',
             fill: 'var(--text-muted)', 'font-size': '13', 'font-family': 'var(--font-sans)'
@@ -3618,6 +4282,16 @@
           svg.appendChild(emptyTxt);
           return;
         }
+
+        var hasSentData = hasAnySentimentData(res);
+        var sentVisible = hasSentData && state.showSentiment;
+        dom.sentimentToggleBtn.disabled = !hasSentData;
+        dom.sentimentToggleBtn.classList.toggle('active', sentVisible);
+        dom.sentimentToggleBtn.setAttribute('aria-pressed', sentVisible ? 'true' : 'false');
+        dom.sentimentToggleBtn.title = hasSentData
+          ? 'Toggle synchronized contextual news sentiment panel'
+          : 'No sentiment series available for this query';
+        dom.sentimentSubPanel.hidden = !sentVisible;
 
         // Header metadata
         dom.mainChartTitle.textContent = res.title || res.keywords.join(' vs ');
@@ -3649,7 +4323,7 @@
           ? (state.marketAxisMode === 'indexed_100' ? (res.market.indexed_100 || []) : (res.market.close || []))
           : [];
 
-        var pad = { top: 18, bottom: 34, left: 52, right: marketVisible ? 66 : 20 };
+        var pad = { top: 18, bottom: sentVisible ? 10 : 34, left: 52, right: marketVisible ? 66 : 20 };
         var plotW = Math.max(80, W - pad.left - pad.right);
         var plotH = Math.max(80, H - pad.top - pad.bottom);
 
@@ -3849,7 +4523,7 @@
           }
         }
 
-        // X-Axis ticks (5 to 7 non-overlapping)
+        // X-Axis ticks (5 to 7 non-overlapping; moved to bottom of Sentiment sub-panel when active)
         var maxXTicks = Math.max(3, Math.min(7, Math.floor(plotW / 95)));
         var xTickIndices = [];
         if (sliceLen <= maxXTicks) {
@@ -3859,19 +4533,21 @@
             xTickIndices.push(Math.round(startIdx + (xt / (maxXTicks - 1)) * (sliceLen - 1)));
           }
         }
-        var seenX = {};
-        for (var xk = 0; xk < xTickIndices.length; xk++) {
-          var idxX = xTickIndices[xk];
-          if (seenX[idxX]) continue;
-          seenX[idxX] = true;
-          var xPos = xFn(idxX);
-          var anchor = xk === 0 ? 'start' : (xk === xTickIndices.length - 1 ? 'end' : 'middle');
-          var xLbl = svgEl('text', {
-            x: xPos, y: pad.top + plotH + 22, 'text-anchor': anchor,
-            fill: 'var(--text-muted)', 'font-size': '12', 'font-family': 'var(--font-mono)'
-          });
-          xLbl.textContent = fmtShortDate(dates[idxX], res.frequency);
-          svg.appendChild(xLbl);
+        if (!sentVisible) {
+          var seenX = {};
+          for (var xk = 0; xk < xTickIndices.length; xk++) {
+            var idxX = xTickIndices[xk];
+            if (seenX[idxX]) continue;
+            seenX[idxX] = true;
+            var xPos = xFn(idxX);
+            var anchor = xk === 0 ? 'start' : (xk === xTickIndices.length - 1 ? 'end' : 'middle');
+            var xLbl = svgEl('text', {
+              x: xPos, y: pad.top + plotH + 22, 'text-anchor': anchor,
+              fill: 'var(--text-muted)', 'font-size': '12', 'font-family': 'var(--font-mono)'
+            });
+            xLbl.textContent = fmtShortDate(dates[idxX], res.frequency);
+            svg.appendChild(xLbl);
+          }
         }
 
         // Market Benchmark Series (drawn behind keywords)
@@ -4020,7 +4696,7 @@
         });
         svg.appendChild(brushRect);
 
-        // Pointer Capture Overlay
+        // Pointer Capture Overlay & Synchronized Crosshair Controller
         var overlay = svgEl('rect', {
           x: pad.left, y: pad.top, width: plotW, height: plotH,
           fill: 'transparent', style: 'cursor:crosshair;'
@@ -4029,53 +4705,11 @@
 
         var dragStartX = null;
 
-        function idxFromClientX(clientX) {
-          var rect = svg.getBoundingClientRect();
-          var relX = clientX - rect.left;
-          var clamped = Math.max(pad.left, Math.min(pad.left + plotW, relX));
-          if (sliceLen <= 1) return { idx: startIdx, x: clamped, y: 0 };
-          var ratio = (clamped - pad.left) / plotW;
-          var idx = Math.round(startIdx + ratio * (sliceLen - 1));
-          return { idx: Math.max(startIdx, Math.min(endIdx, idx)), relX: clamped };
-        }
-
-        overlay.addEventListener('pointerdown', function (ev) {
-          if (ev.button !== 0) return;
-          var rect = svg.getBoundingClientRect();
-          dragStartX = Math.max(pad.left, Math.min(pad.left + plotW, ev.clientX - rect.left));
-          if (overlay.setPointerCapture) {
-            try { overlay.setPointerCapture(ev.pointerId); } catch (_e) {}
-          }
-        });
-
-        overlay.addEventListener('pointermove', function (ev) {
-          var rect = svg.getBoundingClientRect();
-          var relX = Math.max(pad.left, Math.min(pad.left + plotW, ev.clientX - rect.left));
-          var relY = ev.clientY - rect.top;
-
-          if (dragStartX !== null) {
-            var bx = Math.min(dragStartX, relX);
-            var bw = Math.abs(relX - dragStartX);
-            if (bw >= 6) {
-              brushRect.style.display = 'block';
-              brushRect.setAttribute('x', String(bx));
-              brushRect.setAttribute('width', String(bw));
-              hoverGroup.style.display = 'none';
-              hideTooltip(dom.mainTooltip);
-              return;
-            }
-          }
-
-          var hit = idxFromClientX(ev.clientX);
-          var idx = hit.idx;
+        function renderTopHover(idx) {
           var cx = xFn(idx);
           hoverGroup.style.display = 'block';
           crossLine.setAttribute('x1', String(cx));
           crossLine.setAttribute('x2', String(cx));
-
-          var isPart = isPartialArr[idx] === true;
-          var ttHtml = '<div class="tt-head"><span>' + escapeHtml(dates[idx]) + '</span>' +
-            (isPart ? '<span class="partial-pill">Partial</span>' : '') + '</div>';
 
           for (var k = 0; k < res.keywords.length; k++) {
             var kw = res.keywords[k];
@@ -4085,13 +4719,6 @@
             }
             var dispVals = getSeriesValuesForDisplay(res, kw);
             var v = dispVals[idx];
-            var rawV = res.series[kw] && res.series[kw].raw ? res.series[kw].raw[idx] : null;
-            var zRollV = res.series[kw] && res.series[kw].z_rolling ? res.series[kw].z_rolling[idx] : null;
-            var zPitV = res.series[kw] && res.series[kw].z_pit ? res.series[kw].z_pit[idx] : null;
-            var barZ = isFiniteNum(zRollV) ? zRollV : zPitV;
-            var barRegime = classifyRegimeFromZ(barZ);
-            var barRegInfo = regimeInfo(barRegime);
-
             if (isFiniteNum(v)) {
               hoverDots[k].style.display = 'block';
               hoverDots[k].setAttribute('cx', String(cx));
@@ -4099,6 +4726,42 @@
             } else {
               hoverDots[k].style.display = 'none';
             }
+          }
+
+          if (marketVisible && mktRange) {
+            var mv = marketVals[idx];
+            if (isFiniteNum(mv)) {
+              mktHoverDot.style.display = 'block';
+              mktHoverDot.setAttribute('cx', String(cx));
+              mktHoverDot.setAttribute('cy', String(yRight(mv)));
+            } else {
+              mktHoverDot.style.display = 'none';
+            }
+          } else {
+            mktHoverDot.style.display = 'none';
+          }
+        }
+
+        function clearTopHover() {
+          hoverGroup.style.display = 'none';
+        }
+
+        function buildUnifiedTooltipHtml(idx) {
+          var isPart = isPartialArr[idx] === true;
+          var ttHtml = '<div class="tt-head"><span>' + escapeHtml(dates[idx]) + '</span>' +
+            (isPart ? '<span class="partial-pill">Partial</span>' : '') + '</div>';
+
+          for (var k = 0; k < res.keywords.length; k++) {
+            var kw = res.keywords[k];
+            if (state.hiddenSeries[kw]) continue;
+            var dispVals = getSeriesValuesForDisplay(res, kw);
+            var v = dispVals[idx];
+            var rawV = res.series[kw] && res.series[kw].raw ? res.series[kw].raw[idx] : null;
+            var zRollV = res.series[kw] && res.series[kw].z_rolling ? res.series[kw].z_rolling[idx] : null;
+            var zPitV = res.series[kw] && res.series[kw].z_pit ? res.series[kw].z_pit[idx] : null;
+            var barZ = isFiniteNum(zRollV) ? zRollV : zPitV;
+            var barRegime = classifyRegimeFromZ(barZ);
+            var barRegInfo = regimeInfo(barRegime);
 
             var mainStr = isZMode
               ? fmtSigned(v, 2, 'σ')
@@ -4123,28 +4786,117 @@
           }
 
           if (marketVisible && mktRange) {
-            var mv = marketVals[idx];
             var closeV = res.market.close ? res.market.close[idx] : null;
             var idx100V = res.market.indexed_100 ? res.market.indexed_100[idx] : null;
-            if (isFiniteNum(mv)) {
-              mktHoverDot.style.display = 'block';
-              mktHoverDot.setAttribute('cx', String(cx));
-              mktHoverDot.setAttribute('cy', String(yRight(mv)));
-            } else {
-              mktHoverDot.style.display = 'none';
-            }
             ttHtml += '<div class="tt-divider"></div>' +
               '<div class="tt-row">' +
                 '<span class="tt-left"><span class="legend-swatch dashed"></span><span class="mono">' + escapeHtml(res.market.ticker) + '</span></span>' +
                 '<span class="tt-val">' + escapeHtml(fmtPrice(closeV, res.market.currency)) +
                 (isFiniteNum(idx100V) ? '<span class="tt-sub">(Idx ' + fmtNum(idx100V, 1) + ')</span>' : '') + '</span>' +
               '</div>';
-          } else {
-            mktHoverDot.style.display = 'none';
           }
 
-          dom.mainTooltip.innerHTML = ttHtml;
-          positionTooltip(dom.mainTooltip, dom.mainChartWrap, cx, relY);
+          if (hasSentData) {
+            var sentRows = '';
+            for (var sk = 0; sk < res.keywords.length; sk++) {
+              var sKw = res.keywords[sk];
+              if (state.hiddenSeries[sKw]) continue;
+              var sObj = res.series[sKw] || {};
+              var sVal = Array.isArray(sObj.sentiment) ? sObj.sentiment[idx] : null;
+              var sRaw = Array.isArray(sObj.sentiment_raw) ? sObj.sentiment_raw[idx] : null;
+              var artCnt = Array.isArray(sObj.article_count) ? sObj.article_count[idx] : 0;
+              if (!isFiniteNum(sVal) && !isFiniteNum(sRaw) && !(isFiniteNum(artCnt) && artCnt > 0)) continue;
+
+              var sLbl = classifySentimentLabel(sVal);
+              var sInf = sentimentInfo(sLbl);
+              var sCol = sentimentColorVar(sLbl);
+              var metaBits = [];
+              if (isFiniteNum(sRaw)) metaBits.push('bar ' + fmtSentimentScore(sRaw));
+              if (isFiniteNum(artCnt) && artCnt > 0) metaBits.push(artCnt + ' art.');
+              var metaStr = metaBits.length ? ' (' + metaBits.join(' · ') + ')' : '';
+
+              sentRows += '<div class="tt-row">' +
+                '<span class="tt-left"><span class="kw-dot" style="background:' + seriesVarRef(sk) + '"></span>' +
+                '<span class="tt-name">' + escapeHtml(sKw) + '</span></span>' +
+                '<span class="tt-val" style="color:' + sCol + '">' +
+                escapeHtml(isFiniteNum(sVal) ? (sInf.glyph + ' ' + fmtSentimentScore(sVal) + ' ' + sLbl) : '— No Data') +
+                (metaStr ? '<span class="tt-sub">' + escapeHtml(metaStr) + '</span>' : '') +
+                '</span></div>';
+            }
+            if (sentRows) {
+              ttHtml += '<div class="tt-divider"></div>' +
+                '<div style="font-size:10px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);margin-bottom:2px;">Contextual Sentiment</div>' +
+                sentRows;
+            }
+          }
+
+          return ttHtml;
+        }
+
+        state.syncHover = {
+          renderTop: renderTopHover,
+          clearTop: clearTopHover,
+          renderSent: null,
+          clearSent: null,
+          show: function (idx, clientX, clientY) {
+            renderTopHover(idx);
+            if (state.syncHover && state.syncHover.renderSent) {
+              state.syncHover.renderSent(idx);
+            }
+            dom.mainTooltip.innerHTML = buildUnifiedTooltipHtml(idx);
+            var stackRect = dom.chartsStackWrap.getBoundingClientRect();
+            var cx = xFn(idx);
+            var relY = clientY - stackRect.top;
+            positionTooltip(dom.mainTooltip, dom.chartsStackWrap, cx, relY);
+          },
+          clear: function () {
+            clearTopHover();
+            if (state.syncHover && state.syncHover.clearSent) {
+              state.syncHover.clearSent();
+            }
+            hideTooltip(dom.mainTooltip);
+          }
+        };
+
+        function idxFromClientX(clientX) {
+          var rect = svg.getBoundingClientRect();
+          var relX = clientX - rect.left;
+          var clamped = Math.max(pad.left, Math.min(pad.left + plotW, relX));
+          if (sliceLen <= 1) return { idx: startIdx, x: clamped, y: 0 };
+          var ratio = (clamped - pad.left) / plotW;
+          var idx = Math.round(startIdx + ratio * (sliceLen - 1));
+          return { idx: Math.max(startIdx, Math.min(endIdx, idx)), relX: clamped };
+        }
+
+        overlay.addEventListener('pointerdown', function (ev) {
+          if (ev.button !== 0) return;
+          var rect = svg.getBoundingClientRect();
+          dragStartX = Math.max(pad.left, Math.min(pad.left + plotW, ev.clientX - rect.left));
+          if (overlay.setPointerCapture) {
+            try { overlay.setPointerCapture(ev.pointerId); } catch (_e) {}
+          }
+        });
+
+        overlay.addEventListener('pointermove', function (ev) {
+          var rect = svg.getBoundingClientRect();
+          var relX = Math.max(pad.left, Math.min(pad.left + plotW, ev.clientX - rect.left));
+
+          if (dragStartX !== null) {
+            var bx = Math.min(dragStartX, relX);
+            var bw = Math.abs(relX - dragStartX);
+            if (bw >= 6) {
+              brushRect.style.display = 'block';
+              brushRect.setAttribute('x', String(bx));
+              brushRect.setAttribute('width', String(bw));
+              if (state.syncHover) state.syncHover.clear();
+              return;
+            }
+          }
+
+          var hit = idxFromClientX(ev.clientX);
+          if (state.syncHover) {
+            state.syncHover.show(hit.idx, ev.clientX, ev.clientY);
+          }
         });
 
         overlay.addEventListener('pointerup', function (ev) {
@@ -4164,7 +4916,7 @@
               state.zoomStartIdx = Math.max(0, newStart);
               state.zoomEndIdx = Math.min(nTotal - 1, newEnd);
               dragStartX = null;
-              hideTooltip(dom.mainTooltip);
+              if (state.syncHover) state.syncHover.clear();
               renderMainChart();
               return;
             }
@@ -4177,10 +4929,390 @@
         });
 
         overlay.addEventListener('pointerleave', function () {
-          if (dragStartX === null) {
-            hoverGroup.style.display = 'none';
-            hideTooltip(dom.mainTooltip);
+          if (dragStartX === null && state.syncHover) {
+            state.syncHover.clear();
           }
+        });
+
+        if (sentVisible) {
+          renderSentimentChart({
+            W: W,
+            padLeft: pad.left,
+            padRight: pad.right,
+            plotW: plotW,
+            startIdx: startIdx,
+            endIdx: endIdx,
+            sliceLen: sliceLen,
+            xFn: xFn,
+            xTickIndices: xTickIndices,
+            dates: dates,
+            isPartialArr: isPartialArr,
+            visibleKeywords: visibleKeywords
+          });
+        } else {
+          dom.sentChartSvg.innerHTML = '';
+        }
+      }
+
+      /* =====================================================================
+         11B. VIEW 1 — SYNCHRONIZED DIVERGING CONTEXTUAL SENTIMENT SUB-PANEL
+         ===================================================================== */
+      function renderSentimentFocusPills(res, visibleKeywords) {
+        var kws = res.keywords || [];
+        if (kws.length <= 1) {
+          dom.sentimentFocusPills.innerHTML = '';
+          return;
+        }
+        var html = '<button type="button" class="sent-focus-pill' + (state.sentimentFocus === '__all__' ? ' active' : '') + '" data-sent-focus="__all__">All</button>';
+        for (var i = 0; i < kws.length; i++) {
+          var kw = kws[i];
+          if (!keywordHasSentiment(res, kw)) continue;
+          var activeCls = state.sentimentFocus === kw ? ' active' : '';
+          html += '<button type="button" class="sent-focus-pill' + activeCls + '" data-sent-focus="' + escapeHtml(kw) + '">' +
+            '<span class="kw-dot" style="background:' + seriesVarRef(i) + ';width:6px;height:6px;flex:0 0 6px;"></span>' +
+            '<span>' + escapeHtml(kw) + '</span></button>';
+        }
+        dom.sentimentFocusPills.innerHTML = html;
+      }
+
+      function renderSentimentChart(geom) {
+        var res = state.activeResult;
+        var svg = dom.sentChartSvg;
+        svg.innerHTML = '';
+        if (!res) return;
+
+        var visSentKws = geom.visibleKeywords.filter(function (kw) { return keywordHasSentiment(res, kw); });
+        if (state.sentimentFocus !== '__all__' && visSentKws.indexOf(state.sentimentFocus) === -1) {
+          state.sentimentFocus = visSentKws[0] || (res.keywords.length > 1 ? '__all__' : res.keywords[0] || null);
+        }
+        renderSentimentFocusPills(res, geom.visibleKeywords);
+
+        var W = geom.W;
+        var H = Math.max(132, Math.round(dom.sentChartWrap.clientHeight) || 164);
+        svg.setAttribute('width', String(W));
+        svg.setAttribute('height', String(H));
+        svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+
+        var padTop = 10;
+        var padBottom = 30;
+        var padLeft = geom.padLeft;
+        var padRight = geom.padRight;
+        var plotW = geom.plotW;
+        var plotH = Math.max(60, H - padTop - padBottom);
+        var xFn = geom.xFn;
+        var startIdx = geom.startIdx;
+        var endIdx = geom.endIdx;
+        var sliceLen = geom.sliceLen;
+
+        function ySent(v) {
+          var clamped = Math.max(-100, Math.min(100, v));
+          return padTop + plotH - ((clamped + 100) / 200) * plotH;
+        }
+
+        var yZero = ySent(0);
+        var isMultiAll = state.sentimentFocus === '__all__' && visSentKws.length > 1;
+        var soloKw = !isMultiAll ? (visSentKws.indexOf(state.sentimentFocus) !== -1 ? state.sentimentFocus : visSentKws[0]) : null;
+
+        // Defs: plot clip + split diverging clips at yZero
+        var defs = svgEl('defs');
+        var fullClip = svgEl('clipPath', { id: 'sent-clip-full' });
+        fullClip.appendChild(svgEl('rect', { x: padLeft, y: padTop, width: plotW, height: plotH }));
+        defs.appendChild(fullClip);
+
+        var posClip = svgEl('clipPath', { id: 'sent-clip-pos' });
+        posClip.appendChild(svgEl('rect', { x: padLeft, y: padTop, width: plotW, height: Math.max(0, yZero - padTop) }));
+        defs.appendChild(posClip);
+
+        var negClip = svgEl('clipPath', { id: 'sent-clip-neg' });
+        negClip.appendChild(svgEl('rect', { x: padLeft, y: yZero, width: plotW, height: Math.max(0, padTop + plotH - yZero) }));
+        defs.appendChild(negClip);
+        svg.appendChild(defs);
+
+        var plotGroup = svgEl('g', { 'clip-path': 'url(#sent-clip-full)' });
+
+        // Multi-keyword subtle diverging background tints
+        if (isMultiAll) {
+          var yPos30 = ySent(30);
+          var yNeg30 = ySent(-30);
+          plotGroup.appendChild(svgEl('rect', {
+            x: padLeft, y: padTop, width: plotW, height: Math.max(0, yPos30 - padTop),
+            fill: 'var(--sent-bullish)', opacity: '0.045'
+          }));
+          plotGroup.appendChild(svgEl('rect', {
+            x: padLeft, y: yNeg30, width: plotW, height: Math.max(0, padTop + plotH - yNeg30),
+            fill: 'var(--sent-bearish)', opacity: '0.045'
+          }));
+        }
+
+        // Partial-bar vertical shading mirrored
+        var stepPx = sliceLen > 1 ? plotW / (sliceLen - 1) : 14;
+        for (var pi = startIdx; pi <= endIdx; pi++) {
+          if (geom.isPartialArr[pi] === true) {
+            var px = xFn(pi);
+            var bandW = Math.max(8, Math.min(28, stepPx));
+            var bandX = Math.max(padLeft, px - bandW * 0.75);
+            plotGroup.appendChild(svgEl('rect', {
+              x: bandX, y: padTop, width: Math.min(bandW, padLeft + plotW - bandX), height: plotH,
+              fill: 'var(--partial-band)'
+            }));
+          }
+        }
+
+        // Y-Axis ticks (+100, +50, 0, -50, -100) + Gridlines
+        var sTicks = [100, 50, 0, -50, -100];
+        for (var ti = 0; ti < sTicks.length; ti++) {
+          var tv = sTicks[ti];
+          var ty = ySent(tv);
+          var isZ = tv === 0;
+          svg.appendChild(svgEl('line', {
+            x1: padLeft, x2: padLeft + plotW, y1: ty, y2: ty,
+            stroke: isZ ? 'var(--axis-zero)' : 'var(--grid-line)',
+            'stroke-width': isZ ? '1.25' : '1',
+            'stroke-dasharray': isZ ? '' : '2 3'
+          }));
+          var tLbl = svgEl('text', {
+            x: padLeft - 8, y: ty + 4, 'text-anchor': 'end',
+            fill: 'var(--text-muted)', 'font-size': '11.5', 'font-family': 'var(--font-mono)'
+          });
+          tLbl.textContent = tv > 0 ? ('+' + tv) : String(tv);
+          svg.appendChild(tLbl);
+        }
+
+        // +30 Bullish & -30 Bearish threshold guides
+        var guides = [
+          { val: 30, stroke: 'var(--sent-bullish)', label: '+30' },
+          { val: -30, stroke: 'var(--sent-bearish)', label: '-30' }
+        ];
+        for (var gi = 0; gi < guides.length; gi++) {
+          var g = guides[gi];
+          var gy = ySent(g.val);
+          plotGroup.appendChild(svgEl('line', {
+            x1: padLeft, x2: padLeft + plotW, y1: gy, y2: gy,
+            stroke: g.stroke, 'stroke-width': '1', 'stroke-dasharray': '3 3', opacity: '0.40'
+          }));
+        }
+
+        // Article Coverage Histogram (thin bottom-anchored volume bars)
+        var maxArt = 0;
+        var artSlice = [];
+        for (var ai = startIdx; ai <= endIdx; ai++) {
+          var cnt = 0;
+          if (isMultiAll) {
+            for (var ak = 0; ak < visSentKws.length; ak++) {
+              var acArr = res.series[visSentKws[ak]] && res.series[visSentKws[ak]].article_count;
+              if (Array.isArray(acArr) && isFiniteNum(acArr[ai])) cnt += acArr[ai];
+            }
+          } else if (soloKw) {
+            var sAcArr = res.series[soloKw] && res.series[soloKw].article_count;
+            if (Array.isArray(sAcArr) && isFiniteNum(sAcArr[ai])) cnt = sAcArr[ai];
+          }
+          artSlice.push({ idx: ai, count: cnt });
+          if (cnt > maxArt) maxArt = cnt;
+        }
+        if (maxArt > 0) {
+          var maxBarH = plotH * 0.22;
+          var barW = Math.max(1.5, Math.min(6, stepPx * 0.55));
+          for (var bi = 0; bi < artSlice.length; bi++) {
+            var c = artSlice[bi].count;
+            if (c <= 0) continue;
+            var bh = Math.max(2, (c / maxArt) * maxBarH);
+            var bx = xFn(artSlice[bi].idx) - barW / 2;
+            plotGroup.appendChild(svgEl('rect', {
+              x: bx, y: padTop + plotH - bh, width: barW, height: bh, rx: '1',
+              fill: 'var(--sent-vol-bar)'
+            }));
+          }
+        }
+
+        // Sentiment Curves
+        var hasFiniteInSlice = false;
+        if (!isMultiAll && soloKw) {
+          var soloVals = (res.series[soloKw] && res.series[soloKw].sentiment) || [];
+          var soloSegs = buildPolylineSegments(soloVals, startIdx, endIdx, xFn, ySent, geom.isPartialArr);
+
+          for (var sp = 0; sp < soloSegs.solidParts.length; sp++) {
+            var pts = soloSegs.solidParts[sp];
+            if (!pts.length) continue;
+            hasFiniteInSlice = true;
+            if (pts.length === 1) {
+              plotGroup.appendChild(svgEl('circle', {
+                cx: pts[0].x, cy: pts[0].y, r: '3',
+                fill: pts[0].val >= 0 ? 'var(--sent-bullish)' : 'var(--sent-bearish)'
+              }));
+            } else {
+              var lineD = pointsToPath(pts);
+              var areaD = lineD +
+                ' L ' + pts[pts.length - 1].x.toFixed(2) + ' ' + yZero.toFixed(2) +
+                ' L ' + pts[0].x.toFixed(2) + ' ' + yZero.toFixed(2) + ' Z';
+              plotGroup.appendChild(svgEl('path', { d: areaD, fill: 'var(--sent-pos-fill)', stroke: 'none', 'clip-path': 'url(#sent-clip-pos)' }));
+              plotGroup.appendChild(svgEl('path', { d: areaD, fill: 'var(--sent-neg-fill)', stroke: 'none', 'clip-path': 'url(#sent-clip-neg)' }));
+              plotGroup.appendChild(svgEl('path', {
+                d: lineD, fill: 'none', stroke: 'var(--sent-bullish)', 'stroke-width': '1.9',
+                'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'clip-path': 'url(#sent-clip-pos)'
+              }));
+              plotGroup.appendChild(svgEl('path', {
+                d: lineD, fill: 'none', stroke: 'var(--sent-bearish)', 'stroke-width': '1.9',
+                'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'clip-path': 'url(#sent-clip-neg)'
+              }));
+            }
+          }
+
+          for (var ps = 0; ps < soloSegs.partialSegs.length; ps++) {
+            hasFiniteInSlice = true;
+            var pair = soloSegs.partialSegs[ps];
+            var pD = pointsToPath(pair);
+            plotGroup.appendChild(svgEl('path', {
+              d: pD, fill: 'none', stroke: 'var(--sent-bullish)', 'stroke-width': '1.9',
+              'stroke-dasharray': '3 3', 'stroke-linecap': 'round', 'clip-path': 'url(#sent-clip-pos)'
+            }));
+            plotGroup.appendChild(svgEl('path', {
+              d: pD, fill: 'none', stroke: 'var(--sent-bearish)', 'stroke-width': '1.9',
+              'stroke-dasharray': '3 3', 'stroke-linecap': 'round', 'clip-path': 'url(#sent-clip-neg)'
+            }));
+            plotGroup.appendChild(svgEl('circle', {
+              cx: pair[1].x, cy: pair[1].y, r: '3.8',
+              fill: 'var(--bg-surface)',
+              stroke: pair[1].val >= 0 ? 'var(--sent-bullish)' : 'var(--sent-bearish)',
+              'stroke-width': '2'
+            }));
+          }
+        } else if (isMultiAll) {
+          for (var mk = 0; mk < visSentKws.length; mk++) {
+            var kwM = visSentKws[mk];
+            var kwIdxM = res.keywords.indexOf(kwM);
+            var valsM = (res.series[kwM] && res.series[kwM].sentiment) || [];
+            var segsM = buildPolylineSegments(valsM, startIdx, endIdx, xFn, ySent, geom.isPartialArr);
+            var colM = seriesVarRef(kwIdxM);
+
+            for (var mp = 0; mp < segsM.solidParts.length; mp++) {
+              var mPts = segsM.solidParts[mp];
+              if (!mPts.length) continue;
+              hasFiniteInSlice = true;
+              if (mPts.length === 1) {
+                plotGroup.appendChild(svgEl('circle', { cx: mPts[0].x, cy: mPts[0].y, r: '3', fill: colM }));
+              } else {
+                plotGroup.appendChild(svgEl('path', {
+                  d: pointsToPath(mPts), fill: 'none', stroke: colM,
+                  'stroke-width': '1.8', 'stroke-linejoin': 'round', 'stroke-linecap': 'round'
+                }));
+              }
+            }
+            for (var mps = 0; mps < segsM.partialSegs.length; mps++) {
+              hasFiniteInSlice = true;
+              var mPair = segsM.partialSegs[mps];
+              plotGroup.appendChild(svgEl('path', {
+                d: pointsToPath(mPair), fill: 'none', stroke: colM,
+                'stroke-width': '1.8', 'stroke-dasharray': '3 3', 'stroke-linecap': 'round'
+              }));
+              plotGroup.appendChild(svgEl('circle', {
+                cx: mPair[1].x, cy: mPair[1].y, r: '3.5',
+                fill: 'var(--bg-surface)', stroke: colM, 'stroke-width': '2'
+              }));
+            }
+          }
+        }
+
+        if (!hasFiniteInSlice) {
+          var emptySentTxt = svgEl('text', {
+            x: padLeft + plotW / 2, y: padTop + plotH / 2 + 4, 'text-anchor': 'middle',
+            fill: 'var(--text-muted)', 'font-size': '12', 'font-family': 'var(--font-sans)'
+          });
+          emptySentTxt.textContent = 'No dated news sentiment observations in this zoomed window.';
+          plotGroup.appendChild(emptySentTxt);
+        }
+
+        svg.appendChild(plotGroup);
+
+        // Baseline border & Shared X-Axis Date Ticks
+        svg.appendChild(svgEl('line', {
+          x1: padLeft, x2: padLeft + plotW, y1: padTop + plotH, y2: padTop + plotH,
+          stroke: 'var(--border-default)', 'stroke-width': '1'
+        }));
+
+        var seenSX = {};
+        for (var xk = 0; xk < geom.xTickIndices.length; xk++) {
+          var idxX = geom.xTickIndices[xk];
+          if (seenSX[idxX]) continue;
+          seenSX[idxX] = true;
+          var xPos = xFn(idxX);
+          var anchor = xk === 0 ? 'start' : (xk === geom.xTickIndices.length - 1 ? 'end' : 'middle');
+          var xLbl = svgEl('text', {
+            x: xPos, y: padTop + plotH + 20, 'text-anchor': anchor,
+            fill: 'var(--text-muted)', 'font-size': '12', 'font-family': 'var(--font-mono)'
+          });
+          xLbl.textContent = fmtShortDate(geom.dates[idxX], res.frequency);
+          svg.appendChild(xLbl);
+        }
+
+        // Synchronized Sentiment Crosshair + Active Dot(s)
+        var sHoverGroup = svgEl('g', { style: 'display:none;' });
+        var sCrossLine = svgEl('line', {
+          x1: padLeft, x2: padLeft, y1: padTop, y2: padTop + plotH,
+          stroke: 'var(--border-strong)', 'stroke-width': '1', 'stroke-dasharray': '3 3'
+        });
+        sHoverGroup.appendChild(sCrossLine);
+
+        var sHoverDots = [];
+        var trackedKws = isMultiAll ? visSentKws : (soloKw ? [soloKw] : []);
+        for (var sd = 0; sd < trackedKws.length; sd++) {
+          var sDot = svgEl('circle', {
+            cx: 0, cy: 0, r: '4',
+            fill: 'var(--primary)', stroke: 'var(--bg-surface)', 'stroke-width': '2',
+            style: 'display:none;'
+          });
+          sHoverGroup.appendChild(sDot);
+          sHoverDots.push({ kw: trackedKws[sd], el: sDot });
+        }
+        svg.appendChild(sHoverGroup);
+
+        if (state.syncHover) {
+          state.syncHover.renderSent = function (idx) {
+            var cx = xFn(idx);
+            sHoverGroup.style.display = 'block';
+            sCrossLine.setAttribute('x1', String(cx));
+            sCrossLine.setAttribute('x2', String(cx));
+            for (var d = 0; d < sHoverDots.length; d++) {
+              var item = sHoverDots[d];
+              var arr = res.series[item.kw] && res.series[item.kw].sentiment;
+              var val = Array.isArray(arr) ? arr[idx] : null;
+              if (isFiniteNum(val)) {
+                item.el.style.display = 'block';
+                item.el.setAttribute('cx', String(cx));
+                item.el.setAttribute('cy', String(ySent(val)));
+                item.el.setAttribute('fill', isMultiAll ? seriesVarRef(res.keywords.indexOf(item.kw)) : (val >= 0 ? 'var(--sent-bullish)' : 'var(--sent-bearish)'));
+              } else {
+                item.el.style.display = 'none';
+              }
+            }
+          };
+          state.syncHover.clearSent = function () {
+            sHoverGroup.style.display = 'none';
+          };
+        }
+
+        // Pointer Capture Overlay on Sentiment SVG -> drives unified hover!
+        var sOverlay = svgEl('rect', {
+          x: padLeft, y: padTop, width: plotW, height: plotH,
+          fill: 'transparent', style: 'cursor:crosshair;'
+        });
+        svg.appendChild(sOverlay);
+
+        sOverlay.addEventListener('pointermove', function (ev) {
+          var rect = svg.getBoundingClientRect();
+          var relX = Math.max(padLeft, Math.min(padLeft + plotW, ev.clientX - rect.left));
+          var idx = sliceLen <= 1 ? startIdx : Math.round(startIdx + ((relX - padLeft) / plotW) * (sliceLen - 1));
+          idx = Math.max(startIdx, Math.min(endIdx, idx));
+          if (state.syncHover) {
+            state.syncHover.show(idx, ev.clientX, ev.clientY);
+          }
+        });
+
+        sOverlay.addEventListener('pointerleave', function () {
+          if (state.syncHover) state.syncHover.clear();
+        });
+
+        sOverlay.addEventListener('dblclick', function () {
+          applyZoomPreset('all');
         });
       }
 
@@ -4247,7 +5379,12 @@
             spearman_level: corr && isFiniteNum(corr.spearman_level) ? corr.spearman_level : null,
             pearson_change: corr && isFiniteNum(corr.pearson_change) ? corr.pearson_change : null,
             best_lag: corr && isFiniteNum(corr.best_lag) ? corr.best_lag : null,
-            best_lag_corr: corr && isFiniteNum(corr.best_lag_corr) ? corr.best_lag_corr : null
+            best_lag_corr: corr && isFiniteNum(corr.best_lag_corr) ? corr.best_lag_corr : null,
+            sentiment_latest: isFiniteNum(st.sentiment_latest) ? st.sentiment_latest : null,
+            sentiment_label: st.sentiment_label || classifySentimentLabel(st.sentiment_latest),
+            sentiment_at_peak: isFiniteNum(st.sentiment_at_peak) ? st.sentiment_at_peak : null,
+            sentiment_change_13p: isFiniteNum(st.sentiment_change_13p) ? st.sentiment_change_13p : null,
+            sentiment_total_articles: isFiniteNum(st.sentiment_total_articles) ? st.sentiment_total_articles : null
           });
         }
         return rows;
@@ -4259,7 +5396,7 @@
         updateSortIndicators(dom.scorecardTable.querySelector('thead'), state.scorecardSort);
 
         if (!rows.length) {
-          dom.scorecardBody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:18px;">No keywords loaded.</td></tr>';
+          dom.scorecardBody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--text-muted);padding:18px;">No keywords loaded.</td></tr>';
           return;
         }
 
@@ -4279,6 +5416,7 @@
             '<td><span class="latest-cell"><span>' + escapeHtml(fmtNum(r.latest, 0)) + '</span>' +
             '<span class="mini-bar-track"><span class="mini-bar-fill" style="width:' + barPct + '%;background:' + seriesVarRef(r.idx) + '"></span></span></span></td>' +
             '<td>' + renderRegimeBadge(r.regime) + '</td>' +
+            '<td>' + renderSentimentBadge(r.sentiment_latest, r.sentiment_label, true) + '</td>' +
             '<td class="' + regimeClassFromZ(r.z_rolling_latest) + '">' + escapeHtml(fmtSigned(r.z_rolling_latest, 2)) + '</td>' +
             '<td class="' + regimeClassFromZ(r.z_pit_latest) + '">' + escapeHtml(fmtSigned(r.z_pit_latest, 2)) + '</td>' +
             '<td>' + escapeHtml(fmtPct(r.percentile_latest, 1)) + '</td>' +
@@ -4290,6 +5428,114 @@
           '</tr>';
         }
         dom.scorecardBody.innerHTML = html;
+      }
+
+      /* =====================================================================
+         12B. CARD C — NARRATIVE & HEADLINE EVIDENCE PANEL
+         ===================================================================== */
+      function renderEvidencePanel() {
+        var res = state.activeResult;
+        if (!res || !hasAnySentimentEvidence(res)) {
+          dom.evidenceCard.hidden = true;
+          return;
+        }
+        dom.evidenceCard.hidden = false;
+
+        var kws = res.keywords || [];
+        var evMap = res.sentiment_evidence || {};
+        if (!state.evidenceKeyword || kws.indexOf(state.evidenceKeyword) === -1) {
+          state.evidenceKeyword = kws[0] || null;
+          for (var f = 0; f < kws.length; f++) {
+            if (evMap[kws[f]] && Array.isArray(evMap[kws[f]].headlines) && evMap[kws[f]].headlines.length > 0) {
+              state.evidenceKeyword = kws[f];
+              break;
+            }
+          }
+        }
+
+        // Multi-keyword switcher tabs
+        if (kws.length > 1) {
+          var tabHtml = '';
+          for (var i = 0; i < kws.length; i++) {
+            var kw = kws[i];
+            var active = kw === state.evidenceKeyword ? ' active' : '';
+            tabHtml += '<button type="button" class="evidence-kw-tab' + active + '" role="tab" aria-selected="' + (kw === state.evidenceKeyword ? 'true' : 'false') + '" data-ev-kw="' + escapeHtml(kw) + '" data-kw-idx="' + (i % 5) + '">' +
+              '<span class="kw-dot" style="background:' + seriesVarRef(i) + '"></span>' +
+              '<span>' + escapeHtml(kw) + '</span></button>';
+          }
+          dom.evidenceKwTabs.innerHTML = tabHtml;
+        } else {
+          dom.evidenceKwTabs.innerHTML = '';
+        }
+
+        var activeEv = (state.evidenceKeyword && evMap[state.evidenceKeyword]) || {};
+        var headlines = Array.isArray(activeEv.headlines) ? activeEv.headlines : [];
+        var totalArt = isFiniteNum(activeEv.total_articles) ? activeEv.total_articles : headlines.length;
+        var dateSpan = (activeEv.earliest_article_date && activeEv.latest_article_date)
+          ? (activeEv.earliest_article_date + ' → ' + activeEv.latest_article_date)
+          : '';
+        dom.evidenceCoverageSub.textContent = totalArt + ' dated headlines' + (dateSpan ? ' · ' + dateSpan : '');
+
+        // Bucket filter counts
+        var counts = { all: headlines.length, recent: 0, peak_window: 0, most_positive: 0, most_negative: 0 };
+        for (var h = 0; h < headlines.length; h++) {
+          var b = headlines[h].bucket;
+          if (counts.hasOwnProperty(b)) counts[b]++;
+        }
+
+        var buckets = [
+          { id: 'all', label: 'All' },
+          { id: 'recent', label: 'Recent' },
+          { id: 'peak_window', label: 'Peak Window' },
+          { id: 'most_positive', label: 'Most Positive' },
+          { id: 'most_negative', label: 'Most Negative' }
+        ];
+        var filterHtml = '';
+        for (var bi = 0; bi < buckets.length; bi++) {
+          var bk = buckets[bi];
+          var bAct = state.evidenceBucket === bk.id ? ' active' : '';
+          filterHtml += '<button type="button" class="evidence-filter-pill' + bAct + '" data-ev-bucket="' + bk.id + '">' +
+            escapeHtml(bk.label + ' (' + counts[bk.id] + ')') + '</button>';
+        }
+        dom.evidenceBucketStrip.innerHTML = filterHtml;
+
+        // Filtered rows
+        var filtered = state.evidenceBucket === 'all'
+          ? headlines
+          : headlines.filter(function (item) { return item.bucket === state.evidenceBucket; });
+
+        if (!filtered.length) {
+          dom.evidenceFeed.innerHTML = '<div class="evidence-empty">No headlines in this bucket for the selected keyword.</div>';
+          return;
+        }
+
+        var feedHtml = '';
+        for (var r = 0; r < filtered.length; r++) {
+          var item = filtered[r];
+          var score = isFiniteNum(item.score) ? item.score : null;
+          var lbl = item.label || classifySentimentLabel(score);
+          var sSlug = sentimentInfo(lbl).slug;
+          var scoreStr = isFiniteNum(score) ? fmtSentimentScore(score) : '—';
+          var titleTxt = escapeHtml(item.title || 'Untitled headline');
+          var pubTxt = escapeHtml(item.publisher || 'News');
+          var dateTxt = escapeHtml(item.date || '—');
+          var bMeta = BUCKET_META[item.bucket] || { label: item.bucket || 'Sample', cls: 'bucket-recent' };
+
+          var headlineNode = isSafeHttpUrl(item.url)
+            ? '<a class="evidence-headline-link" href="' + escapeHtml(item.url.trim()) + '" target="_blank" rel="noopener noreferrer">' + titleTxt + '<span class="evidence-ext-icon" aria-hidden="true">&#8599;</span></a>'
+            : '<span class="evidence-headline-link">' + titleTxt + '</span>';
+
+          feedHtml += '<div class="evidence-row">' +
+            '<span class="evidence-date">' + dateTxt + '</span>' +
+            '<span class="evidence-score-pill sent-' + sSlug + '" title="' + escapeHtml(lbl) + '">' + escapeHtml(scoreStr) + '</span>' +
+            '<div class="evidence-headline-cell">' + headlineNode + '</div>' +
+            '<div class="evidence-meta">' +
+              '<span class="evidence-publisher" title="' + pubTxt + '">' + pubTxt + '</span>' +
+              '<span class="evidence-bucket-tag ' + bMeta.cls + '">' + escapeHtml(bMeta.label) + '</span>' +
+            '</div>' +
+          '</div>';
+        }
+        dom.evidenceFeed.innerHTML = feedHtml;
       }
 
       /* =====================================================================
@@ -4668,6 +5914,7 @@
       function renderAuditTable() {
         var res = state.activeResult;
         var hasMarket = !!(res && res.market);
+        var hasSent = hasAnySentimentData(res);
         dom.auditMarketColsToggle.hidden = !hasMarket;
         dom.auditMarketColsToggle.classList.toggle('active', state.showAuditMarketCols);
 
@@ -4690,6 +5937,12 @@
           { key: 'nonzero_pct', label: 'Non-Zero %' },
           { key: 'regime', label: 'Regime' }
         ];
+        if (hasSent) {
+          cols.push({ key: 'sentiment_latest', label: 'Sent Latest' });
+          cols.push({ key: 'sentiment_at_peak', label: 'Sent @ Peak' });
+          cols.push({ key: 'sentiment_change_13p', label: '13P Δ Sent' });
+          cols.push({ key: 'sentiment_total_articles', label: 'Articles' });
+        }
         if (showMktCols) {
           cols.push({ key: 'mkt_corr', label: 'Pearson r' });
           cols.push({ key: 'spearman_level', label: 'Spearman ρ' });
@@ -4717,6 +5970,7 @@
           var r = rows[i];
           var m4Cls = !isFiniteNum(r.mom_4_latest) ? 'txt-muted' : r.mom_4_latest > 0 ? 'txt-pos' : r.mom_4_latest < 0 ? 'txt-neg' : 'txt-muted';
           var m13Cls = !isFiniteNum(r.mom_13_latest) ? 'txt-muted' : r.mom_13_latest > 0 ? 'txt-pos' : r.mom_13_latest < 0 ? 'txt-neg' : 'txt-muted';
+          var dSentCls = !isFiniteNum(r.sentiment_change_13p) ? 'txt-muted' : r.sentiment_change_13p > 0 ? 'txt-pos' : r.sentiment_change_13p < 0 ? 'txt-neg' : 'txt-muted';
           var bestLagTxt = isFiniteNum(r.best_lag)
             ? ((r.best_lag > 0 ? '+' : '') + r.best_lag + 'p (' + fmtSigned(r.best_lag_corr, 2) + ')')
             : '—';
@@ -4738,6 +5992,13 @@
             '<td class="' + m13Cls + '">' + escapeHtml(fmtSigned(r.mom_13_latest, 1)) + '</td>' +
             '<td>' + escapeHtml(fmtPct(r.nonzero_pct, 1)) + '</td>' +
             '<td>' + renderRegimeBadge(r.regime) + '</td>';
+
+          if (hasSent) {
+            bodyHtml += '<td>' + renderSentimentBadge(r.sentiment_latest, r.sentiment_label, true) + '</td>' +
+              '<td style="color:' + (isFiniteNum(r.sentiment_at_peak) ? sentimentColorVar(r.sentiment_at_peak) : 'var(--text-muted)') + '">' + escapeHtml(fmtSentimentScore(r.sentiment_at_peak)) + '</td>' +
+              '<td class="' + dSentCls + '">' + escapeHtml(fmtSigned(r.sentiment_change_13p, 1)) + '</td>' +
+              '<td>' + escapeHtml(isFiniteNum(r.sentiment_total_articles) ? String(r.sentiment_total_articles) : '—') + '</td>';
+          }
 
           if (showMktCols) {
             bodyHtml += '<td>' + escapeHtml(fmtSigned(r.mkt_corr, 2)) + '</td>' +
@@ -4766,6 +6027,7 @@
         renderMetaBar();
         renderMainChart();
         renderScorecardTable();
+        renderEvidencePanel();
         renderAuditTable();
         if (state.activeView === 'view2') {
           renderRollingCorrChart();
@@ -4796,11 +6058,20 @@
         var hasMarket = !!res.market;
         var headers = ['date', 'is_partial'];
         for (var k = 0; k < kws.length; k++) {
-          var sl = slugify(kws[k]);
-          headers.push(sl + '_raw', sl + '_ma_4', sl + '_z_rolling', sl + '_z_pit', sl + '_pct_pit');
+          var kwH = kws[k];
+          headers.push(
+            kwH + '__raw',
+            kwH + '__ma_4',
+            kwH + '__z_rolling',
+            kwH + '__z_pit',
+            kwH + '__pct_pit',
+            kwH + '__sentiment',
+            kwH + '__article_count'
+          );
         }
         if (hasMarket) {
-          headers.push('market_close', 'market_indexed_100');
+          var mktTk = res.market.ticker || 'market';
+          headers.push(mktTk + '__close', mktTk + '__indexed_100');
         }
 
         var lines = [headers.map(csvEscape).join(',')];
@@ -4816,7 +6087,9 @@
               isFiniteNum(s.ma_4 && s.ma_4[i]) ? s.ma_4[i] : '',
               isFiniteNum(s.z_rolling && s.z_rolling[i]) ? s.z_rolling[i] : '',
               isFiniteNum(s.z_pit && s.z_pit[i]) ? s.z_pit[i] : '',
-              isFiniteNum(s.pct_pit && s.pct_pit[i]) ? s.pct_pit[i] : ''
+              isFiniteNum(s.pct_pit && s.pct_pit[i]) ? s.pct_pit[i] : '',
+              isFiniteNum(s.sentiment && s.sentiment[i]) ? s.sentiment[i] : '',
+              isFiniteNum(s.article_count && s.article_count[i]) ? s.article_count[i] : ''
             );
           }
           if (hasMarket) {
@@ -5080,6 +6353,34 @@
         dom.tabView2.addEventListener('click', function () { switchView('view2'); });
 
         // Main Chart Toolbar Controls
+        dom.sentimentToggleBtn.addEventListener('click', function () {
+          if (dom.sentimentToggleBtn.disabled) return;
+          state.showSentiment = !state.showSentiment;
+          renderMainChart();
+        });
+
+        dom.sentimentFocusPills.addEventListener('click', function (ev) {
+          var btn = ev.target.closest('button[data-sent-focus]');
+          if (!btn) return;
+          state.sentimentFocus = btn.getAttribute('data-sent-focus');
+          renderMainChart();
+        });
+
+        dom.evidenceKwTabs.addEventListener('click', function (ev) {
+          var btn = ev.target.closest('button[data-ev-kw]');
+          if (!btn) return;
+          state.evidenceKeyword = btn.getAttribute('data-ev-kw');
+          state.evidenceBucket = 'all';
+          renderEvidencePanel();
+        });
+
+        dom.evidenceBucketStrip.addEventListener('click', function (ev) {
+          var btn = ev.target.closest('button[data-ev-bucket]');
+          if (!btn) return;
+          state.evidenceBucket = btn.getAttribute('data-ev-bucket') || 'all';
+          renderEvidencePanel();
+        });
+
         dom.smaToggleBtn.addEventListener('click', function () {
           state.showSma4 = !state.showSma4;
           renderMainChart();

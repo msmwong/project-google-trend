@@ -18,6 +18,7 @@ from google_trends.config import (
 )
 from google_trends.dashboard_builder import build_dashboard
 from google_trends.pipeline import build_presets_payload, format_csv, run_query
+from google_trends.sentiment import align_sentiment_to_bars
 
 
 def _check_finite_recursive(obj: Any, path: str = "root") -> list[str]:
@@ -69,7 +70,7 @@ def _audit_payload(payload_path: Path) -> int:
     if missing_presets:
         errors.append(f"Missing flagship presets: {missing_presets}")
 
-    # Validate each QueryResult and run end-truncation causality check
+    # Validate each QueryResult and run end-truncation causality checks
     all_entries = list(presets) + list(payload.get("custom_queries") or [])
     for entry in all_entries:
         eid = entry.get("id", "<unknown>")
@@ -82,6 +83,7 @@ def _audit_payload(payload_path: Path) -> int:
         tf = entry.get("timeframe", "today 5-y")
         freq = entry.get("frequency", "weekly")
         t0 = max(15, n // 2)
+        sent_ev_map = entry.get("sentiment_evidence") or {}
 
         for kw in entry.get("keywords") or []:
             s = (entry.get("series") or {}).get(kw)
@@ -95,7 +97,52 @@ def _audit_payload(payload_path: Path) -> int:
                 errors.append(f"Entry '{eid}' keyword '{kw}' length mismatch ({len(raw)} vs {n}).")
                 continue
 
-            # End-truncation causality verification
+            # Sentiment schema & bounds checks
+            for s_field in ("sentiment", "sentiment_raw", "article_count"):
+                if s_field not in s:
+                    errors.append(f"Entry '{eid}'/{kw} missing series.{s_field}.")
+                elif len(s[s_field]) != n:
+                    errors.append(
+                        f"Entry '{eid}'/{kw} series.{s_field} length mismatch ({len(s[s_field])} vs {n})."
+                    )
+            for s_stat in (
+                "sentiment_latest",
+                "sentiment_label",
+                "sentiment_at_peak",
+                "sentiment_change_13p",
+                "sentiment_total_articles",
+            ):
+                if s_stat not in st:
+                    errors.append(f"Entry '{eid}'/{kw} missing stats.{s_stat}.")
+
+            for idx, val in enumerate(s.get("sentiment") or []):
+                if val is not None and (val < -100.0 - 1e-9 or val > 100.0 + 1e-9):
+                    errors.append(f"Entry '{eid}'/{kw} sentiment[{idx}] out of [-100,100]: {val}")
+                    break
+
+            if kw not in sent_ev_map:
+                errors.append(f"Entry '{eid}' missing sentiment_evidence['{kw}'].")
+            else:
+                ev = sent_ev_map[kw]
+                ev_headlines = ev.get("headlines") or []
+                if ev_headlines:
+                    # Causality verification on curated headlines via align_sentiment_to_bars
+                    full_al = align_sentiment_to_bars(ev_headlines, dates, frequency=freq)
+                    trunc_al = align_sentiment_to_bars(ev_headlines, dates[: t0 + 1], frequency=freq)
+                    for i in range(t0 + 1):
+                        a, b = full_al["sentiment"][i], trunc_al["sentiment"][i]
+                        if (a is None) != (b is None):
+                            errors.append(
+                                f"Sentiment causality null mismatch in '{eid}'/{kw}[{i}]: {a} vs {b}"
+                            )
+                            break
+                        if a is not None and b is not None and abs(a - b) > 1e-12:
+                            errors.append(
+                                f"Sentiment causality drift in '{eid}'/{kw}[{i}]: |{a} - {b}| > 1e-12"
+                            )
+                            break
+
+            # End-truncation causality verification on trends analytics
             trunc_series, _, _, _ = compute_keyword_analytics(
                 raw[: t0 + 1],
                 dates[: t0 + 1],
@@ -154,15 +201,20 @@ def _audit_payload(payload_path: Path) -> int:
     print(
         f"[PASS] Audited {payload_path}: {len(presets)} flagship presets, "
         f"{len(payload.get('custom_queries') or [])} custom queries, "
-        "0 non-finite values, causality verified <= 1e-12."
+        "0 non-finite values, trends + market + sentiment causality verified <= 1e-12."
     )
     for p in presets:
-        kws = ", ".join(
-            f"{kw}={p['stats'][kw]['latest']} (z={p['stats'][kw]['z_rolling_latest']}, {p['stats'][kw]['regime']})"
-            for kw in p["keywords"]
-        )
-        m_str = f" | {p['market']['ticker']}={p['market']['latest']}" if p.get("market") else ""
-        print(f"  - {p['id']:22s} [{len(p['dates']):3d} bars] {kws}{m_str}")
+        parts = []
+        for kw in p["keywords"]:
+            st = p["stats"][kw]
+            s_val = st.get("sentiment_latest")
+            s_str = f"{s_val:+.1f} {st.get('sentiment_label')}" if s_val is not None else "No Data"
+            parts.append(
+                f"{kw}={st['latest']} (z={st['z_rolling_latest']:.2f} {st['regime']}, "
+                f"sent={s_str}, n_art={st.get('sentiment_total_articles', 0)})"
+            )
+        m_str = f" | {p['market']['ticker']}={p['market']['latest']:.2f}" if p.get("market") else ""
+        print(f"  - {p['id']:22s} [{len(p['dates']):3d} bars] " + "; ".join(parts) + m_str)
     return 0
 
 
@@ -173,9 +225,11 @@ def _print_query_summary(result: dict[str, Any]) -> None:
         st = result["stats"][kw]
         z_str = f"{st['z_rolling_latest']:+.2f}" if st["z_rolling_latest"] is not None else "n/a"
         pct_str = f"{st['percentile_latest']:.1f}%" if st["percentile_latest"] is not None else "n/a"
+        s_val = st.get("sentiment_latest")
+        s_str = f"{s_val:+.1f} ({st.get('sentiment_label')}, {st.get('sentiment_total_articles', 0)} arts)" if s_val is not None else "No Data"
         print(
             f"  * {kw}: latest={st['latest']} (peak={st['peak']} on {st['peak_date']}), "
-            f"z_roll={z_str}, pct_pit={pct_str}, regime={st['regime']}"
+            f"z_roll={z_str}, pct_pit={pct_str}, regime={st['regime']}, sentiment={s_str}"
         )
     if result.get("market"):
         m = result["market"]
@@ -204,13 +258,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument("--reload", action="store_true", help="Enable auto-reload")
 
     # query
-    p_query = sub.add_parser("query", help="Run an ad-hoc Google Trends + market overlay query")
+    p_query = sub.add_parser("query", help="Run an ad-hoc Google Trends + market + sentiment query")
     p_query.add_argument("--keywords", required=True, help="Comma-separated 1-5 keywords")
     p_query.add_argument("--timeframe", default="today 5-y", help="Timeframe (default: 'today 5-y')")
     p_query.add_argument("--geo", default="", help="2-letter ISO geo code or empty for Worldwide")
     p_query.add_argument("--scale", default="independent", choices=["independent", "shared"])
     p_query.add_argument("--ticker", default="", help="Optional Yahoo Finance ticker (e.g. SPY, MU)")
     p_query.add_argument("--refresh", action="store_true", help="Bypass disk cache")
+    p_query.add_argument("--no-sentiment", action="store_true", help="Skip Google News RSS sentiment overlay")
     p_query.add_argument("--format", default="summary", choices=["summary", "json", "csv"])
     p_query.add_argument("--output", default="", help="Optional output file path")
 
@@ -220,6 +275,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Fetch all flagship presets (+ custom queries), write presets_payload.json, and rebuild dist/",
     )
     p_presets.add_argument("--refresh", action="store_true", help="Force live network refresh")
+    p_presets.add_argument("--no-sentiment", action="store_true", help="Skip Google News RSS sentiment overlay")
     p_presets.add_argument(
         "--add-custom",
         action="store_true",
@@ -279,6 +335,7 @@ def main(argv: list[str] | None = None) -> int:
             scale=args.scale,
             ticker=args.ticker,
             refresh=args.refresh,
+            include_sentiment=not args.no_sentiment,
         )
         if args.format == "json":
             text = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
@@ -317,6 +374,7 @@ def main(argv: list[str] | None = None) -> int:
             }
         payload = build_presets_payload(
             refresh=args.refresh,
+            include_sentiment=not args.no_sentiment,
             extra_query=extra_query,
             persist_extra=True,
         )

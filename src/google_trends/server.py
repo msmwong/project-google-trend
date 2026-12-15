@@ -21,12 +21,14 @@ from google_trends.config import (
 from google_trends.dashboard_builder import render_dashboard_html
 from google_trends.market_loader import YahooMarketLoader
 from google_trends.pipeline import format_csv, run_query
+from google_trends.sentiment import GoogleNewsSentimentClient
 from google_trends.trends_client import GoogleTrendsClient, TrendsClientError
 
 
 def create_app(
     trends_client: GoogleTrendsClient | None = None,
     market_loader: YahooMarketLoader | None = None,
+    sentiment_client: GoogleNewsSentimentClient | None = None,
     presets_path: Path | None = None,
     template_path: Path | None = None,
     dist_dir: Path | None = None,
@@ -36,8 +38,8 @@ def create_app(
         title="Project Google Trend API",
         version=VERSION,
         description=(
-            "Live Google Trends time-series API with Yahoo Finance overlays "
-            "and strictly causal quantitative analytics."
+            "Live Google Trends time-series API with Yahoo Finance overlays, "
+            "contextual news sentiment, and strictly causal quantitative analytics."
         ),
     )
 
@@ -51,6 +53,7 @@ def create_app(
 
     t_client = trends_client or GoogleTrendsClient()
     m_loader = market_loader or YahooMarketLoader()
+    s_client = sentiment_client or GoogleNewsSentimentClient()
     resolved_presets = Path(presets_path) if presets_path is not None else PRESETS_PAYLOAD_PATH
     resolved_template = Path(template_path) if template_path is not None else DASHBOARD_TEMPLATE_PATH
     resolved_dist = Path(dist_dir) if dist_dir is not None else DIST_DIR
@@ -82,10 +85,6 @@ def create_app(
                 template_path=resolved_template,
             )
         )
-
-    @app.get("/favicon.ico", include_in_schema=False)
-    def favicon() -> Response:
-        return Response(status_code=204)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -120,6 +119,7 @@ def create_app(
         scale: str = Query("independent", description="'independent' or 'shared'"),
         ticker: str = Query("", description="Optional Yahoo Finance symbol (e.g. SPY, MU, SOXX)"),
         refresh: bool = Query(False, description="Bypass local disk cache and fetch live"),
+        sentiment: bool = Query(True, description="Include contextual news sentiment overlay"),
     ) -> JSONResponse:
         try:
             result = run_query(
@@ -129,8 +129,10 @@ def create_app(
                 scale=scale,
                 ticker=ticker,
                 refresh=refresh,
+                include_sentiment=sentiment,
                 trends_client=t_client,
                 market_loader=m_loader,
+                sentiment_client=s_client,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -146,6 +148,7 @@ def create_app(
         scale: str = Query("independent", description="'independent' or 'shared'"),
         ticker: str = Query("", description="Optional Yahoo Finance symbol"),
         refresh: bool = Query(False, description="Bypass local disk cache and fetch live"),
+        sentiment: bool = Query(True, description="Include contextual news sentiment columns"),
     ) -> Response:
         try:
             result = run_query(
@@ -155,8 +158,10 @@ def create_app(
                 scale=scale,
                 ticker=ticker,
                 refresh=refresh,
+                include_sentiment=sentiment,
                 trends_client=t_client,
                 market_loader=m_loader,
+                sentiment_client=s_client,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

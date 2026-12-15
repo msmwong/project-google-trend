@@ -51,6 +51,10 @@ Every rolling and expanding metric is computed strictly causally (observations $
 - **Market Overlay & Lead/Lag Cross-Correlation**:
   - Daily Yahoo Finance v8 closes (`period1=2004-01-01`, `interval=1d`) causally backward-aligned (`merge_asof(..., direction="backward")`) to each Google Trends bar date.
   - Reports contemporaneous Pearson $r$, Spearman $\rho$, change correlation, causal 26-period rolling correlation, and lead/lag cross-correlations across lags `[-8, -4, -2, -1, 0, +1, +2, +4, +8]` (positive lag = Google Trends search interest **leads** market price).
+- **Contextual News Sentiment Overlay (`sentiment.py`)**:
+  - Distinguishes *attention volume* (Google Trends `0–100`) from *narrative polarity* (`-100` to `+100`) using time-sliced **Google News RSS** historical headlines.
+  - **Target-Keyword Masking**: Masks the search term itself (e.g., `"Recession"` or `"Memory Supercycle"`) prior to scoring with a finance/macro contextual lexicon + negation & rhetorical-question skepticism rules, ensuring the score captures surrounding sentiment rather than intrinsic keyword polarity.
+  - **Strictly Causal Alignment**: Volume-weighted exponentially decaying causal sentiment (`<= 1e-12` end-truncation verified) displayed in a synchronized diverging SVG sub-panel (emerald above `0`, crimson below `0`) with peak-vs-latest KPI shift pills and an auditable **Narrative & Headline Evidence** feed.
 
 ---
 

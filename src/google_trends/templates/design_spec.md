@@ -485,4 +485,178 @@ Outer container: `max-width: 1440px; margin: 0 auto; padding: 0 20px 40px;` (`pa
 1. **Fetching State:** Overlay subtle translucent veil (`rgba(var(--bg-surface), 0.72)`) + crisp CSS spinner & elapsed counter (`Fetching Google Trends... 1.2s`) over the chart panel while keeping the Command Bar visible so context never jumps.
 2. **Warnings / Toast Banner:** Dismissible inline alert strip right below the Command Bar (`--regime-elevated-bg` for warnings like Google Trends retry or missing market ticker; `--regime-breakout-bg` for hard fetch errors) with clear action (`Retry` or `Configure Connection`).
 3. **Zero-Volume / Insufficient Data State:** If a keyword returns all zeros (`nonzero_pct === 0`) or `regime === "Insufficient"`, plot the flat zero baseline cleanly, display `Insufficient` neutral-dashed badge, and never throw `NaN` in SVG path coordinates.
-4. **Client-Side CSV Export Contract:** In Static mode (or as instant fallback), generate a RFC-4180 CSV Blob matching `/api/export.csv` columns (`date,is_partial,<kw>_raw,<kw>_ma_4,<kw>_z_rolling,<kw>_z_pit,<kw>_pct_pit,market_close,market_indexed_100`) and trigger download named `google_trends_{slug}_{date}.csv`.
+4. **Client-Side CSV Export Contract:** In Static mode (or as instant fallback), generate a RFC-4180 CSV Blob matching `/api/export.csv` columns (`date,is_partial,<kw>_raw,<kw>_ma_4,<kw>_z_rolling,<kw>_z_pit,<kw>_pct_pit,<kw>_sentiment,<kw>_article_count,market_close,market_indexed_100`) and trigger download named `google_trends_{slug}_{date}.csv`.
+
+---
+
+## 12. Contextual Sentiment Overlay & Narrative Evidence (Phase 2)
+
+> **Purpose:** Separate *attention volume* (Google Trends `0–100`) from *narrative polarity* (`-100` Bearish to `+100` Bullish, strictly causal per `SPEC.md` §6) without introducing unreadable triple-Y-axis clutter. Analysts see Attention + Market Price on top and synchronized Diverging Sentiment + Article Volume stacked directly underneath, backed by clickable, keyword-masked headline evidence.
+
+### 12.1 Diverging Sentiment CSS Custom Properties (Drop-In Addition)
+
+Append these exact tokens inside `:root` (Light Mode) and `[data-theme="dark"]` (Dark Mode):
+
+```css
+/* === Light Mode (:root) — Contextual Sentiment Tokens === */
+:root {
+  --sent-bullish: #047857;            /* >= +30 : Deep Emerald (5.5:1 on #FFF) */
+  --sent-bullish-bg: rgba(4, 120, 87, 0.11);
+  --sent-bullish-border: rgba(4, 120, 87, 0.34);
+
+  --sent-positive: #0D9488;           /* +10..+30 : Soft Green / Teal */
+  --sent-positive-bg: rgba(13, 148, 136, 0.10);
+  --sent-positive-border: rgba(13, 148, 136, 0.30);
+
+  --sent-neutral: #475569;            /* -10..+10 : Cool Slate */
+  --sent-neutral-bg: rgba(71, 85, 105, 0.10);
+  --sent-neutral-border: rgba(71, 85, 105, 0.26);
+
+  --sent-negative: #EA580C;           /* -30..-10 : Amber / Orange-Coral */
+  --sent-negative-bg: rgba(234, 88, 12, 0.11);
+  --sent-negative-border: rgba(234, 88, 12, 0.32);
+
+  --sent-bearish: #DC2626;            /* <= -30 : Crimson / Rose */
+  --sent-bearish-bg: rgba(220, 38, 38, 0.11);
+  --sent-bearish-border: rgba(220, 38, 38, 0.34);
+
+  --sent-nodata: #64748B;             /* No Data / null */
+  --sent-nodata-bg: rgba(100, 116, 139, 0.08);
+  --sent-nodata-border: rgba(100, 116, 139, 0.24);
+
+  /* Diverging SVG Area Fills (above/below 0) & Article Volume Ticks */
+  --sent-pos-fill: rgba(4, 120, 87, 0.18);
+  --sent-neg-fill: rgba(220, 38, 38, 0.18);
+  --sent-vol-bar: rgba(100, 116, 139, 0.26);
+}
+
+/* === Dark Mode ([data-theme="dark"]) — Contextual Sentiment Tokens === */
+[data-theme="dark"] {
+  --sent-bullish: #34D399;            /* >= +30 : Luminous Emerald */
+  --sent-bullish-bg: rgba(52, 211, 153, 0.15);
+  --sent-bullish-border: rgba(52, 211, 153, 0.38);
+
+  --sent-positive: #2DD4BF;           /* +10..+30 : Mint Teal */
+  --sent-positive-bg: rgba(45, 212, 191, 0.14);
+  --sent-positive-border: rgba(45, 212, 191, 0.34);
+
+  --sent-neutral: #94A3B8;            /* -10..+10 : Cool Slate */
+  --sent-neutral-bg: rgba(148, 163, 184, 0.14);
+  --sent-neutral-border: rgba(148, 163, 184, 0.30);
+
+  --sent-negative: #FB923C;           /* -30..-10 : Warm Coral-Amber */
+  --sent-negative-bg: rgba(251, 146, 60, 0.15);
+  --sent-negative-border: rgba(251, 146, 60, 0.36);
+
+  --sent-bearish: #F87171;            /* <= -30 : Luminous Crimson */
+  --sent-bearish-bg: rgba(248, 113, 113, 0.16);
+  --sent-bearish-border: rgba(248, 113, 113, 0.38);
+
+  --sent-nodata: #94A3B8;
+  --sent-nodata-bg: rgba(148, 163, 184, 0.10);
+  --sent-nodata-border: rgba(148, 163, 184, 0.24);
+
+  /* Diverging SVG Area Fills (above/below 0) & Article Volume Ticks */
+  --sent-pos-fill: rgba(52, 211, 153, 0.20);
+  --sent-neg-fill: rgba(248, 113, 113, 0.22);
+  --sent-vol-bar: rgba(148, 163, 184, 0.28);
+}
+```
+
+#### Sentiment Polarity Mapping (`SPEC.md` §6)
+
+| Score Band | `sentiment_label` | Token Prefix | Prefix Glyph | Example Pill |
+|---|---|---|---|---|
+| `>= +30` | `Bullish` | `--sent-bullish` | `▲` | `▲ +48 Bullish` |
+| `+10` to `< +30` | `Positive` | `--sent-positive` | `↗` | `↗ +18 Positive` |
+| `-10` to `< +10` | `Neutral` | `--sent-neutral` | `●` | `● +3 Neutral` |
+| `-30` to `< -10` | `Negative` | `--sent-negative` | `↘` | `↘ -22 Negative` |
+| `<= -30` | `Bearish` | `--sent-bearish` | `▼` | `▼ -34 Bearish` |
+| `null` | `No Data` | `--sent-nodata` | `—` | `— No Data` |
+
+---
+
+### 12.2 Chart Toolbar Toggle & Synchronized Diverging Sentiment Sub-Panel
+
+1. **View 1 Chart Toolbar Controls (`Card A`):**
+   - Add a `Sentiment` toggle pill directly beside `4P SMA` and `Price | Idx 100`.
+   - **Default State:** **ON** whenever at least one active keyword has non-null `series[kw].sentiment` values; automatically disabled/muted (`opacity: 0.45`, tooltip `"No sentiment series available"`) when absent.
+   - **Visual Marker:** Dual-dot micro-swatch (`5px` `--sent-bullish` + `5px` `--sent-bearish` inside a `12px` pill) + `Sentiment` label. Active state uses `--primary-tint` background and `1px solid var(--primary)` border.
+   - **Single-Keyword Direct Overlay Option (Optional):** When exactly **1 keyword** is active AND no market benchmark is attached (or via a compact `Sub-Panel | Overlay` segmented switch), users may optionally overlay the smoothed `sentiment` curve directly onto the main chart's right Y-axis (`-100..+100`); **default is always the Synchronized Stacked Sub-Panel** so Market Price (`RHS`) and Sentiment never collide into a triple-Y-axis chart.
+
+2. **Synchronized Diverging Sentiment Sub-Panel Geometry (Inside `Card A`, Directly Below Main SVG):**
+   - **Structural Lock:** Separated from the main Attention SVG by a `1px solid var(--border-subtle)` hairline divider + compact `26px` sub-header strip (`padding: 4px 16px`, `background: var(--bg-subtle)`):
+     - Left: `CONTEXTUAL SENTIMENT (-100 TO +100)` (`10.5px/600 uppercase`, `--text-muted`, `letter-spacing: 0.06em`) + subtle emerald/crimson `±30` legend dots.
+     - Right: When multi-keyword (`> 1` active), compact clickable keyword focus pills (`All` | `{kw1}` | `{kw2}`...) so users can inspect either multi-line comparison or a solo keyword's full diverging emerald/crimson area fill; plus muted `▮ Articles` micro-legend.
+   - **Pixel-Exact Plot Alignment:**
+     - MUST share the exact same container pixel width `W`, `padL` (`50px`), `padR` (`marketVisible ? 64 : 18`), and active zoom/lookback index slice `[startIdx..endIdx]` as the top Dual-Axis SVG.
+     - When Sentiment Sub-Panel is visible, hide duplicate X-axis date ticks on the top chart (shrinking top-chart `padBottom` from `34px` to `10px`) and render the shared X-axis date ticks cleanly along the bottom of the Sentiment Sub-Panel (`padBottom: 30px`).
+   - **Sub-Panel Height & Y-Axis:**
+     - Desktop height `164px` (`140px` on `< 640px`).
+     - Fixed Y-axis domain `[-100, +100]`, ticks `+100`, `+50`, `0`, `-50`, `-100` (`11.5px` mono, right-aligned in `padL`).
+     - Center `0` baseline: crisp `1.25px` solid `var(--axis-zero)`.
+     - Regime threshold guides: subtle `1px` dashed (`3 3`) lines at `+30` (`var(--sent-bullish)`, `opacity: 0.35`) and `-30` (`var(--sent-bearish)`, `opacity: 0.35`).
+   - **Diverging Area & Curve Rendering:**
+     - **Single Keyword (or Solo Focus):** Use two SVG `<clipPath>` regions split precisely at `yZero = yScale(0)`:
+       - Above `0` (`y: padTop..yZero`): closed area path to `yZero` filled with `var(--sent-pos-fill)` + curve stroked in `var(--sent-bullish)` (`stroke-width: 1.9`).
+       - Below `0` (`y: yZero..plotBottom`): closed area path to `yZero` filled with `var(--sent-neg-fill)` + curve stroked in `var(--sent-bearish)` (`stroke-width: 1.9`).
+     - **Multi-Keyword (`All` mode):** Render each visible keyword's `sentiment` line in `var(--series-N)` (`stroke-width: 1.8`) over faint diverging background tints (`+30..+100` at `3.5%` emerald, `-100..-30` at `3.5%` crimson) so line identity remains unambiguous.
+     - **Null-Gap Fidelity:** Break `<path>` segments (`M`) across `null` entries; never interpolate across missing early coverage or substitute `0`.
+   - **Article Coverage Histogram (`article_count`):**
+     - Render thin vertical volume bars along the bottom edge of the sub-panel plot area (`fill: var(--sent-vol-bar)`, `rx: 1`, max bar height capped at `22%` of plot height, scaled linearly to `max(article_count)` in the visible slice).
+   - **Synchronized Crosshair & Unified Tooltip:**
+     - Pointer movement over **either** the top Attention SVG or bottom Sentiment SVG updates a single shared `hoverIdx`, drawing aligned `1px` dashed vertical crosshairs and active data-point halos (`r="4"`) on both panels simultaneously.
+     - Append a compact `Sentiment` section inside the unified floating tooltip (separated by `1px solid var(--border-subtle)`):
+       - Per visible keyword: sentiment score pill (`-34 Bearish` in band color), optional bar raw score (`raw: -52` if `sentiment_raw[idx] !== null`), and `article_count[idx]` (`3 art.`).
+
+---
+
+### 12.3 KPI Card Sentiment Line & Peak-to-Now Shift Pill
+
+Insert a compact sentiment strip inside each **Keyword KPI Card** (`§5.4`) directly between Row 2 (Hero Reading + Z-Score) and Row 3 (3-Column Quant Footer) whenever `stats[kw].sentiment_label` exists:
+
+- **Container:** `display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 7px 0; margin-top: 8px; border-top: 1px dashed var(--border-subtle);`
+- **Left — Current Sentiment Badge:**
+  - Micro-eyebrow `SENTIMENT` (`10px/600 uppercase`, `--text-muted`, `letter-spacing: 0.05em`).
+  - Pill (`height: 20px; padding: 0 7px; border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: 11px; font-weight: 700;`) colored via `--sent-{slug}`, `--sent-{slug}-bg`, `--sent-{slug}-border`: e.g. `▼ -34 Bearish` or `▲ +48 Bullish`.
+- **Right — Peak-to-Now Shift Pill** (shown whenever `stats[kw].sentiment_at_peak !== null && stats[kw].sentiment_latest !== null`):
+  - Compact mono chip (`background: var(--bg-subtle); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 2px 6px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; white-space: nowrap;`) with `title="Contextual sentiment at Peak Attention vs. Latest"`:
+  - Format: `At Peak ` `<span style="color: var(--sent-{peakSlug})">+52</span>` ` → Now ` `<span style="color: var(--sent-{nowSlug})">-34</span>`.
+  - If `sentiment_at_peak` is null but `sentiment_total_articles > 0`, show muted coverage count `{N} headlines` instead.
+- **Scorecard & Audit Table Columns:** When sentiment data is present, append `Sentiment` (score + short label pill) to the View 1 Scorecard Table and `Sent Latest`, `Sent @ Peak`, `13P Δ Sent`, `Articles` to the View 2 Full Statistical Audit Table.
+
+---
+
+### 12.4 Narrative & Headline Evidence Panel
+
+- **Placement:** Dedicated institutional card directly below the **View 1 Scorecard Table** (`Card C`, `margin-top: 14px`) whenever `result.sentiment_evidence` has headlines for any active keyword (also accessible via a compact anchor jump or collapsible mirror in View 2).
+- **Card Header (`padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;`):**
+  - **Left:** Title `Narrative & Headline Evidence` (`14px/600`) + coverage metadata chip (`145 scored headlines · 2025-11-12 → 2026-12-09`, `11.5px` mono `--text-muted`).
+  - **Right (Multi-Keyword Switcher):** When `keywords.length > 1`, render color-coded keyword tabs (`8px` dot in `--series-N` + keyword name; active tab uses `--series-N-bg` fill and `--series-N` border) so users inspect one keyword's headline stream cleanly.
+- **Bucket Filter Strip (`padding: 8px 16px; background: var(--bg-subtle); border-bottom: 1px solid var(--border-subtle); display: flex; flex-wrap: wrap; align-items: center; gap: 6px;`):**
+  - Filter pills (`height: 26px; padding: 0 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 500;`):
+    - `All` (default, shows count e.g. `All (24)`)
+    - `Recent` (`bucket === "recent"`)
+    - `Peak Window` (`bucket === "peak_window"`)
+    - `Most Positive` (`bucket === "most_positive"`)
+    - `Most Negative` (`bucket === "most_negative"`)
+  - Active filter: `background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600;`.
+  - Inactive filter: `background: var(--bg-surface); color: var(--text-secondary); border: 1px solid var(--border-subtle);`.
+- **Headline Feed Rows (`max-height: 360px; overflow-y: auto;`):**
+  - Desktop Grid Row: `display: grid; grid-template-columns: 88px 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--border-subtle); transition: background 120ms ease;` (hover: `background: var(--bg-hover);`).
+  - Mobile (`< 640px`): switches to 2-row flex layout (Row 1: Date + Score Pill + Publisher + Bucket; Row 2: full-width Headline Link).
+  - **Column Specs:**
+    1. **Date:** `YYYY-MM-DD`, `12px`, `--font-mono`, `tabular-nums`, `--text-muted`.
+    2. **Score Pill:** Centered fixed-width badge (`width: 56px; height: 22px; line-height: 20px; text-align: center; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; tabular-nums;`), explicit sign (`+64`, `-68`, `0`), styled using the 5-tier `--sent-*` tokens matching `item.label`.
+    3. **Headline Link:** `<a href="{item.url}" target="_blank" rel="noopener noreferrer">` (`13px/500`, `color: var(--text-primary)`, hover `color: var(--primary); text-decoration: underline;`, clamped cleanly to 2 lines with subtle `↗` external indicator).
+    4. **Right Meta Cluster (`display: flex; align-items: center; gap: 6px; white-space: nowrap;`):**
+       - **Publisher Badge:** `padding: 2px 7px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 11px; font-weight: 500; max-width: 140px; overflow: hidden; text-overflow: ellipsis;`.
+       - **Bucket Tag:** `padding: 2px 7px; border-radius: var(--radius-pill); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;`:
+         - `recent` → `Recent` (`--primary-tint` bg, `--primary` text)
+         - `peak_window` → `Peak Window` (`--regime-elevated-bg` bg, `--regime-elevated` text)
+         - `most_positive` → `Most Positive` (`--sent-bullish-bg` bg, `--sent-bullish` text)
+         - `most_negative` → `Most Negative` (`--sent-bearish-bg` bg, `--sent-bearish` text)
+- **Footer Disclosure Strip (`padding: 8px 16px; background: var(--bg-subtle); font-size: 11.5px; color: var(--text-muted);`):**
+  - `"Methodology: Target query keywords are masked before scoring headlines so polarity reflects surrounding market narrative rather than intrinsic term valence. Articles are strictly backward-aligned to Trends bars."`
+- **Empty Filter State:** Centered compact message (`padding: 24px 16px; color: var(--text-muted); font-size: 12.5px;`) `"No headlines in this bucket for the selected keyword."`
+

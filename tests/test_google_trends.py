@@ -27,6 +27,14 @@ from google_trends.dashboard_builder import (
 )
 from google_trends.market_loader import RawMarketHistory, align_market_to_trends
 from google_trends.pipeline import format_csv, run_query
+from google_trends.sentiment import (
+    NewsHeadline,
+    SentimentClientError,
+    align_sentiment_to_bars,
+    classify_sentiment,
+    score_headline,
+    select_evidence_headlines,
+)
 from google_trends.server import create_app
 from google_trends.trends_client import (
     TrendsClientError,
@@ -294,6 +302,43 @@ class _FakeMarketLoader:
         )
 
 
+class _FakeSentimentClient:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+
+    def fetch_scored_headlines(
+        self,
+        keyword: str,
+        start_date: str,
+        end_date: str,
+        timeframe: str = "today 5-y",
+        refresh: bool = False,
+    ) -> list[NewsHeadline]:
+        if self.fail:
+            raise SentimentClientError("Simulated Google News RSS timeout")
+        start = date.fromisoformat(start_date)
+        rows = [
+            (start + timedelta(days=14), f"Strong Demand Sparks {keyword} Boom", "Reuters"),
+            (start + timedelta(days=70), f"{keyword} Is Back in Motion With Record Torque", "Yahoo Finance"),
+            (start + timedelta(days=180), f"Cracks Emerge in {keyword} After Threats to Demand", "Bloomberg"),
+            (start + timedelta(days=240), f"Is {keyword} Peak Near? Analysts Warn of Bust", "WSJ"),
+        ]
+        out: list[NewsHeadline] = []
+        for dt_obj, title, pub in rows:
+            sc = score_headline(title, keyword=keyword)
+            out.append(
+                NewsHeadline(
+                    date=dt_obj.isoformat(),
+                    title=title,
+                    publisher=pub,
+                    url="https://news.google.com/articles/mock",
+                    score=sc,
+                    label=classify_sentiment(sc),
+                )
+            )
+        return out
+
+
 def test_fastapi_endpoints_and_validation(tmp_path: Path) -> None:
     presets_path = tmp_path / "presets_payload.json"
     sample_result = run_query(
@@ -304,6 +349,7 @@ def test_fastapi_endpoints_and_validation(tmp_path: Path) -> None:
         ticker="SOXX",
         trends_client=_FakeTrendsClient(),  # type: ignore[arg-type]
         market_loader=_FakeMarketLoader(),  # type: ignore[arg-type]
+        sentiment_client=_FakeSentimentClient(),  # type: ignore[arg-type]
     )
     presets_payload = {
         "generated_at_utc": "2026-12-15T03:25:00Z",
@@ -320,6 +366,7 @@ def test_fastapi_endpoints_and_validation(tmp_path: Path) -> None:
     app = create_app(
         trends_client=_FakeTrendsClient(),  # type: ignore[arg-type]
         market_loader=_FakeMarketLoader(),  # type: ignore[arg-type]
+        sentiment_client=_FakeSentimentClient(),  # type: ignore[arg-type]
         presets_path=presets_path,
         template_path=tmp_path / "missing_template.html",
         dist_dir=tmp_path / "dist",
@@ -339,7 +386,7 @@ def test_fastapi_endpoints_and_validation(tmp_path: Path) -> None:
     assert r_presets.status_code == 200
     assert len(r_presets.json()["presets"]) == 1
 
-    # /api/trends
+    # /api/trends (sentiment=true default)
     r_trends = client.get(
         "/api/trends",
         params={
@@ -348,6 +395,7 @@ def test_fastapi_endpoints_and_validation(tmp_path: Path) -> None:
             "geo": "US",
             "scale": "independent",
             "ticker": "MU",
+            "sentiment": "true",
         },
     )
     assert r_trends.status_code == 200
@@ -358,17 +406,48 @@ def test_fastapi_endpoints_and_validation(tmp_path: Path) -> None:
     assert body["market"]["ticker"] == "MU"
     assert "Recession" in body["market"]["correlations"]
     assert "Memory Supercycle" in body["series"]
+    assert "sentiment" in body["series"]["Memory Supercycle"]
+    assert "sentiment_raw" in body["series"]["Memory Supercycle"]
+    assert "article_count" in body["series"]["Memory Supercycle"]
+    assert body["stats"]["Memory Supercycle"]["sentiment_total_articles"] == 4
+    assert body["stats"]["Memory Supercycle"]["sentiment_latest"] is not None
+    assert len(body["sentiment_evidence"]["Memory Supercycle"]["headlines"]) == 4
+
+    # /api/trends with sentiment=false
+    r_nosent = client.get(
+        "/api/trends",
+        params={"keywords": "Recession", "sentiment": "false"},
+    )
+    assert r_nosent.status_code == 200
+    nosent_body = r_nosent.json()
+    assert nosent_body["stats"]["Recession"]["sentiment_label"] == "No Data"
+    assert nosent_body["stats"]["Recession"]["sentiment_total_articles"] == 0
+
+    # Graceful degradation when sentiment RSS fails (still returns 200 + warning)
+    degraded_app = create_app(
+        trends_client=_FakeTrendsClient(),  # type: ignore[arg-type]
+        market_loader=_FakeMarketLoader(),  # type: ignore[arg-type]
+        sentiment_client=_FakeSentimentClient(fail=True),  # type: ignore[arg-type]
+        presets_path=presets_path,
+    )
+    r_deg = TestClient(degraded_app).get("/api/trends", params={"keywords": "Recession"})
+    assert r_deg.status_code == 200
+    deg_body = r_deg.json()
+    assert deg_body["stats"]["Recession"]["sentiment_label"] == "No Data"
+    assert any("sentiment unavailable" in w.lower() for w in deg_body["meta"]["warnings"])
 
     # /api/export.csv
     r_csv = client.get(
         "/api/export.csv",
-        params={"keywords": "Recession", "ticker": "SPY"},
+        params={"keywords": "Recession", "ticker": "SPY", "sentiment": "true"},
     )
     assert r_csv.status_code == 200
     assert "text/csv" in r_csv.headers["content-type"]
     rows = list(csv.reader(io.StringIO(r_csv.text)))
     assert rows[0][0] == "date"
     assert "Recession__raw" in rows[0]
+    assert "Recession__sentiment" in rows[0]
+    assert "Recession__article_count" in rows[0]
     assert "SPY__close" in rows[0]
     assert len(rows) == 41  # header + 40 bars
 
@@ -384,6 +463,7 @@ def test_fastapi_endpoints_and_validation(tmp_path: Path) -> None:
     fail_app = create_app(
         trends_client=_FakeTrendsClient(fail=True),  # type: ignore[arg-type]
         market_loader=_FakeMarketLoader(),  # type: ignore[arg-type]
+        sentiment_client=_FakeSentimentClient(),  # type: ignore[arg-type]
         presets_path=presets_path,
     )
     r_fail = TestClient(fail_app).get("/api/trends", params={"keywords": "Recession"})
@@ -403,11 +483,14 @@ def test_csv_format_and_dashboard_builder_injection(tmp_path: Path) -> None:
         ticker="SPY",
         trends_client=_FakeTrendsClient(),  # type: ignore[arg-type]
         market_loader=_FakeMarketLoader(),  # type: ignore[arg-type]
+        sentiment_client=_FakeSentimentClient(),  # type: ignore[arg-type]
     )
     csv_text = format_csv(result)
     parsed_rows = list(csv.DictReader(io.StringIO(csv_text)))
     assert len(parsed_rows) == len(result["dates"])
     assert parsed_rows[-1]["is_partial"] == "true"
+    assert "Recession__sentiment" in parsed_rows[0]
+    assert "Recession__article_count" in parsed_rows[0]
 
     # Test script-tag escaping against XSS closing tags
     tricky_payload: dict[str, Any] = {
@@ -470,4 +553,152 @@ def test_dashboard_injection_scoped_and_apostrophe_safe() -> None:
     assert rendered.count(marker) == 1
     assert "__PRESETS_PAYLOAD_JSON__" not in rendered
     assert "raw === '{" not in rendered
+
+
+# ---------------------------------------------------------------------------
+# 7. Contextual News Sentiment (Phase 2) unit & zero-look-ahead causality tests
+# ---------------------------------------------------------------------------
+
+
+def test_sentiment_score_headline_masking_and_real_headlines() -> None:
+    # Target keyword masking: intrinsic word ("Recession" or "AI bubble") should NOT bias neutral context
+    assert score_headline("Economists discuss the Recession in 2026", keyword="Recession") == 0.0
+    assert score_headline("An overview of the AI bubble debate", keyword="AI bubble") == 0.0
+
+    # Real 1H 2026 bullish Memory Supercycle headlines
+    h1_bull_1 = score_headline(
+        "The Memory Supercycle Is Back in Motion — and Samsung and SK Hynix May Be the Stocks With the Most Torque",
+        keyword="Memory Supercycle",
+    )
+    h1_bull_2 = score_headline(
+        "Memory Mania: How a Once-in-Four-Decades Shortage Is Fueling a Memory Boom",
+        keyword="Memory Supercycle",
+    )
+    h1_bull_3 = score_headline(
+        "Samsung's operating profit forecast triples to $14 billion, fueled by memory supercycle",
+        keyword="Memory Supercycle",
+    )
+    assert h1_bull_1 >= 30.0
+    assert h1_bull_2 >= 30.0
+    assert h1_bull_3 >= 30.0
+
+    # Real Late 2026 bearish / skeptical Memory Supercycle headlines
+    q4_bear_1 = score_headline(
+        "Cracks Emerge in Memory Supercycle After Threats to AI Demand",
+        keyword="Memory Supercycle",
+    )
+    q4_bear_2 = score_headline(
+        "Memory supercycle boom could become supercycle bust",
+        keyword="Memory Supercycle",
+    )
+    q4_bear_3 = score_headline(
+        "Is the Memory Supercycle Peak Near for Micron and SK Hynix?",
+        keyword="Memory Supercycle",
+    )
+    assert q4_bear_1 <= -30.0
+    assert q4_bear_2 <= -30.0
+    assert q4_bear_3 <= -30.0
+
+    # Recession context: relief/negation vs alarm
+    rec_relief = score_headline("The U.S. Isn't in a Recession", keyword="Recession")
+    rec_no_guar = score_headline("Why oil price spikes no longer guarantee a recession", keyword="Recession")
+    rec_alarm = score_headline("Recession Risk Is Rising. Here's When to Worry.", keyword="Recession")
+    assert rec_relief > 20.0
+    assert rec_no_guar > 20.0
+    assert rec_alarm < -40.0
+
+    # Negation flipping unigram polarity
+    pos_plain = score_headline("Demand is strong for memory chips", keyword="Memory Supercycle")
+    neg_flipped = score_headline("Demand is not strong for memory chips", keyword="Memory Supercycle")
+    assert pos_plain > 0.0
+    assert neg_flipped < 0.0
+
+
+@pytest.mark.parametrize(
+    ("score", "expected"),
+    [
+        (None, "No Data"),
+        (float("nan"), "No Data"),
+        (30.0, "Bullish"),
+        (85.0, "Bullish"),
+        (29.9, "Positive"),
+        (10.0, "Positive"),
+        (9.9, "Neutral"),
+        (0.0, "Neutral"),
+        (-9.9, "Neutral"),
+        (-10.0, "Negative"),
+        (-29.9, "Negative"),
+        (-30.0, "Bearish"),
+        (-90.0, "Bearish"),
+    ],
+)
+def test_classify_sentiment_boundaries(score: float | None, expected: str) -> None:
+    assert classify_sentiment(score) == expected
+
+
+@pytest.mark.parametrize("cutoff", [15, 35, 70, 110])
+def test_align_sentiment_zero_lookahead_end_truncation(cutoff: int) -> None:
+    n = 140
+    dates = _make_weekly_dates(n)
+    rng = np.random.default_rng(77)
+
+    # Generate realistic dated articles throughout the entire window
+    articles: list[dict[str, Any]] = []
+    for i in range(0, n, 2):
+        bar_start = date.fromisoformat(dates[i])
+        art_dt = (bar_start + timedelta(days=int(rng.integers(0, 7)))).isoformat()
+        sc = float(rng.uniform(-80.0, 80.0))
+        articles.append(
+            {
+                "date": art_dt,
+                "title": f"Article {i}",
+                "publisher": "MockWire",
+                "url": f"https://example.com/{i}",
+                "score": sc,
+                "label": classify_sentiment(sc),
+            }
+        )
+
+    # Inject extreme shock articles strictly AFTER bar_end_date[cutoff]
+    cutoff_end = date.fromisoformat(dates[cutoff]) + timedelta(days=6)
+    future_articles = list(articles)
+    for k in range(1, 25):
+        future_articles.append(
+            {
+                "date": (cutoff_end + timedelta(days=k)).isoformat(),
+                "title": f"Future Shock {k}",
+                "publisher": "ShockWire",
+                "url": f"https://example.com/shock/{k}",
+                "score": -100.0,
+                "label": "Bearish",
+            }
+        )
+
+    full_al = align_sentiment_to_bars(future_articles, dates, frequency="weekly")
+    trunc_al = align_sentiment_to_bars(future_articles, dates[: cutoff + 1], frequency="weekly")
+
+    for t in range(cutoff + 1):
+        assert full_al["article_count"][t] == trunc_al["article_count"][t]
+        for field in ("sentiment_raw", "sentiment"):
+            a = full_al[field][t]
+            b = trunc_al[field][t]
+            assert (a is None) == (b is None), f"Null mismatch at {field}[{t}]"
+            if a is not None and b is not None:
+                assert abs(a - b) <= 1e-12, f"Sentiment look-ahead drift at {field}[{t}]: {a} vs {b}"
+
+
+def test_select_evidence_headlines_buckets_and_dedup() -> None:
+    arts = [
+        {"date": "2026-12-09", "title": "Cracks Emerge in Memory Supercycle", "publisher": "Bloomberg", "url": "u1", "score": -85.0, "label": "Bearish"},
+        {"date": "2026-12-09", "title": "Cracks Emerge in Memory Supercycle!", "publisher": "Bloomberg", "url": "u1b", "score": -85.0, "label": "Bearish"},
+        {"date": "2026-06-20", "title": "Micron Confirmed The Memory Supercycle", "publisher": "Seeking Alpha", "url": "u2", "score": 65.0, "label": "Bullish"},
+        {"date": "2026-01-21", "title": "Memory Supercycle Set To Run Through 2028", "publisher": "Blocks & Files", "url": "u3", "score": 72.0, "label": "Bullish"},
+    ]
+    curated = select_evidence_headlines(arts, peak_date="2026-06-21", max_items=24)
+    # Duplicate headline on same date must be deduplicated
+    assert len(curated) == 3
+    # Sorted descending by date
+    assert [h["date"] for h in curated] == ["2026-12-09", "2026-06-20", "2026-01-21"]
+    assert all("bucket" in h for h in curated)
+
 
