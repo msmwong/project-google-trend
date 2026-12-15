@@ -1,1 +1,15 @@
-[]
+[
+  {
+    "id": "custom_recession",
+    "title": "Recession",
+    "description": "Custom on-demand query: Recession vs SPY",
+    "keywords": [
+      "Recession"
+    ],
+    "timeframe": "today 5-y",
+    "geo": "",
+    "scale": "independent",
+    "ticker": "SPY",
+    "updated_at_utc": "2026-12-15T05:52:56Z"
+  }
+]
