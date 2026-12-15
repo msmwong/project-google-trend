@@ -1,5 +1,20 @@
 [
   {
+    "id": "custom_g20_vs_trump_vs_ai",
+    "title": "G20 vs Trump vs AI",
+    "description": "Custom on-demand query: G20, Trump, AI vs NVDA",
+    "keywords": [
+      "G20",
+      "Trump",
+      "AI"
+    ],
+    "timeframe": "today 5-y",
+    "geo": "",
+    "scale": "independent",
+    "ticker": "NVDA",
+    "updated_at_utc": "2026-12-15T06:04:45Z"
+  },
+  {
     "id": "custom_recession",
     "title": "Recession",
     "description": "Custom on-demand query: Recession vs SPY",
