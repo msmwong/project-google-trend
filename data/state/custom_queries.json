@@ -1,5 +1,18 @@
 [
   {
+    "id": "custom_memory_supercycle",
+    "title": "Memory Supercycle",
+    "description": "Custom on-demand query: Memory Supercycle vs SOXX",
+    "keywords": [
+      "Memory Supercycle"
+    ],
+    "timeframe": "today 5-y",
+    "geo": "",
+    "scale": "independent",
+    "ticker": "SOXX",
+    "updated_at_utc": "2026-12-16T07:37:10Z"
+  },
+  {
     "id": "custom_g20_vs_trump_vs_ai",
     "title": "G20 vs Trump vs AI",
     "description": "Custom on-demand query: G20, Trump, AI vs NVDA",
