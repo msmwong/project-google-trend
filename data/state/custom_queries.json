@@ -1,5 +1,19 @@
 [
   {
+    "id": "custom_short_squeeze_vs_2027",
+    "title": "Short Squeeze vs 2027",
+    "description": "Custom on-demand query: Short Squeeze, 2027 vs SOXX",
+    "keywords": [
+      "Short Squeeze",
+      "2027"
+    ],
+    "timeframe": "today 5-y",
+    "geo": "",
+    "scale": "independent",
+    "ticker": "SOXX",
+    "updated_at_utc": "2026-12-31T03:22:32Z"
+  },
+  {
     "id": "custom_memory_supercycle",
     "title": "Memory Supercycle",
     "description": "Custom on-demand query: Memory Supercycle vs SOXX",
