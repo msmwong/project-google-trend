@@ -29,6 +29,8 @@ Type **any** 1–5 keywords (e.g., `"Recession"`, `"Memory Supercycle"`, `"AI Ag
   - `AI & Memory Cycle` (`AI bubble`, `HBM memory`, `Memory Supercycle` vs. `NVDA`)
   - `Macro Risk Fears` (`Recession`, `Inflation`, `Stagflation` in US vs. `SPY`)
   - `Fed & Gold` (`Fed rate cut`, `Gold price` vs. `GLD`)
+  - `Short Squeeze` (vs. `SPY`)
+  - `Memory Trade` (vs. `MU`)
 - **On-Demand Custom Queries on GitHub Pages**:
   - Connect to a running FastAPI backend URL (`http://localhost:8000` or hosted cloud API) directly from the top-right status pill modal, **or**
   - Dispatch `.github/workflows/on_demand_query.yml` (directly from the dashboard using an optional browser-only Fine-Grained PAT scoped to `Actions: Read and write`, or via the GitHub Actions UI) to fetch, persist (`data/state/custom_queries.json`), and publish any custom keyword query to GitHub Pages.

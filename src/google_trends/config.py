@@ -139,6 +139,26 @@ FLAGSHIP_PRESETS: list[dict[str, Any]] = [
         "scale": "independent",
         "ticker": "GLD",
     },
+    {
+        "id": "short_squeeze",
+        "title": "Short Squeeze",
+        "description": "Global short squeeze search interest & sentiment vs S&P 500 ETF (SPY)",
+        "keywords": ["Short Squeeze"],
+        "timeframe": "today 5-y",
+        "geo": "",
+        "scale": "independent",
+        "ticker": "SPY",
+    },
+    {
+        "id": "memory_trade",
+        "title": "Memory Trade",
+        "description": "Memory trade search attention & sentiment vs Micron (MU)",
+        "keywords": ["Memory Trade"],
+        "timeframe": "today 5-y",
+        "geo": "",
+        "scale": "independent",
+        "ticker": "MU",
+    },
 ]
 
 _GEO_RE = re.compile(r"^[A-Z]{2}$")
